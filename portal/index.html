@@ -224,7 +224,7 @@ html += "<label class='selw'><input type='checkbox' "+(SEL[p.id]?"checked ":"")+
   else if(p.valor) html += "<div style='margin-top:8px;font-size:14px;font-weight:600;color:#fff'>"+fval(p.valor)+"</div>";
   var fP = window.FALTA_P && window.FALTA_P[p.id]; if(tipo==="entregues" && fP>0.009 && fP<(p.valor||0)-0.009) html += "<div style='font-size:12px;color:#FF8A8A'>Já pago "+fval(p.valor-fP)+" · falta "+fval(fP)+"</div>";
   if(tipo==="pecas") {
-    html += "<button class='btn-toggle"+(p.prioridade_cliente?" ativo":"")+"' onclick=\"togglePeca('"+p.id+"','prioridade_cliente')\">"+(p.prioridade_cliente?"⭐ Prioridade":"☆ Marcar como prioridade")+"</button>";
+    html += "<button class='btn-toggle"+(p.prioridade_cliente?" ativo":"")+"' onclick=\"prioridadePortal('"+p.id+"')\">"+(p.prioridade_cliente?"⭐ Prioridade"+(p.prioridade_data?" · para "+fdata(p.prioridade_data).slice(0,5):"")+" (alterar)":"☆ Marcar como prioridade")+"</button>";
   }
   if(tipo==="entregues" && p.data_entrega && !emRetrabalho(p)) {
     var lim = new Date(p.data_entrega+"T12:00"); lim.setDate(lim.getDate()+10);
@@ -374,6 +374,29 @@ async function togglePeca(id, campo) {
     if(campo==="confirmado_cliente_em") p.confirmado_cliente_em = p.confirmado_cliente_em ? null : new Date().toISOString();
     renderTudo();
   }
+}
+function prioridadePortal(id){
+  var p = TODAS_PECAS.find(function(x){ return String(x.id)===String(id); }); if(!p) return;
+  var ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML = "<div style='background:#1A1A1A;border:1px solid #333;border-radius:12px;padding:20px;width:100%;max-width:340px;font-family:DM Sans,sans-serif;color:#fff'>"+
+    "<div style='font-size:16px;font-weight:700;margin-bottom:4px'>⭐ Prioridade</div><div style='font-size:13px;color:#B8B8B8;margin-bottom:12px'>Para quando você precisa desta peça?</div>"+
+    "<input type='date' id='pp-d' value='"+(p.prioridade_data||"")+"' style='width:100%;padding:12px;border:1px solid #3A3A3A;border-radius:8px;background:#0A0A0A;color:#fff;font-size:15px;margin-bottom:14px;color-scheme:dark'>"+
+    "<button id='pp-ok' style='width:100%;padding:12px;border:0;border-radius:8px;background:#FFD700;color:#0A0A0A;font-weight:700;font-size:14px;margin-bottom:8px'>Salvar prioridade</button>"+
+    (p.prioridade_cliente?"<button id='pp-tira' style='width:100%;padding:11px;border:1px solid #3A3A3A;border-radius:8px;background:transparent;color:#FF8A8A;font-weight:600;font-size:13px;margin-bottom:8px'>Tirar prioridade</button>":"")+
+    "<button id='pp-x' style='width:100%;padding:10px;border:0;background:none;color:#B8B8B8;font-size:13px'>Cancelar</button></div>";
+  document.body.appendChild(ov);
+  var fecha = function(){ ov.remove(); };
+  var salva = async function(on, d){
+    var antes = {a:p.prioridade_cliente, d:p.prioridade_data};
+    p.prioridade_cliente = on; p.prioridade_data = on ? (d||null) : null; fecha(); renderTudo();
+    try{ var res = await supaPatch("pecas?id=eq."+id, {prioridade_cliente:p.prioridade_cliente, prioridade_data:p.prioridade_data}); if(!res.ok) throw new Error(); }
+    catch(e){ p.prioridade_cliente = antes.a; p.prioridade_data = antes.d; renderTudo(); alert("Não foi possível salvar. Tente de novo."); }
+  };
+  ov.querySelector("#pp-x").onclick = fecha;
+  ov.onclick = function(e){ if(e.target===ov) fecha(); };
+  ov.querySelector("#pp-ok").onclick = function(){ salva(true, ov.querySelector("#pp-d").value); };
+  if(p.prioridade_cliente) ov.querySelector("#pp-tira").onclick = function(){ salva(false); };
 }
 var SEL = {};
 function selToggle(id, on){ if(on) SEL[id] = true; else delete SEL[id]; selAtualizar(); }
