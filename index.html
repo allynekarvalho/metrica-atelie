@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 01/12 20:30</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 02/12 17:25</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -169,7 +169,7 @@ input:focus,select:focus{border-color:#0A0A0A}
     <button class="filtro" onclick="filtrar('pronto',this)">Prontos</button>
     <button class="filtro" onclick="filtrar('entregue',this)">Entregues</button>
   </div>
-  <div style="position:relative;margin-bottom:14px"><input id="busca-cli" placeholder="🔍 Buscar cliente ou nº da comanda..." oninput="renderLista();toggleClearBusca()" style="width:100%;padding:12px 34px 12px 14px;border:1px solid #2E2E2E;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:15px;color:#fff;background:#1C1C1C;outline:none"><button type="button" id="busca-cli-clear" onclick="limparBusca()" style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:#B8B8B8;font-size:20px;cursor:pointer;padding:4px 8px;line-height:1">✕</button></div>
+  <div style="position:relative;margin-bottom:14px"><input id="busca-cli" placeholder="🔍 Buscar cliente ou nº da comanda..." oninput="buscaDigitada();toggleClearBusca()" style="width:100%;padding:12px 34px 12px 14px;border:1px solid #2E2E2E;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:15px;color:#fff;background:#1C1C1C;outline:none"><button type="button" id="busca-cli-clear" onclick="limparBusca()" style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:#B8B8B8;font-size:20px;cursor:pointer;padding:4px 8px;line-height:1">✕</button></div>
   <div id="lista-cli"></div>
 </div>
 <div class="sc" id="tela-perfil">
@@ -1141,23 +1141,33 @@ if(t==="agenda") renderAgenda();
 if(t==="lojas") renderLojas();
 selAtualizar();
 }
-function toggleClearBusca(){var inp=document.getElementById("busca-cli");var btn=document.getElementById("busca-cli-clear");if(btn)btn.style.display=(inp&&inp.value)?"block":"none";}function limparBusca(){var inp=document.getElementById("busca-cli");if(!inp)return;inp.value="";toggleClearBusca();renderLista();inp.focus();}async function renderLista(){
+function toggleClearBusca(){var inp=document.getElementById("busca-cli");var btn=document.getElementById("busca-cli-clear");if(btn)btn.style.display=(inp&&inp.value)?"block":"none";}function limparBusca(){var inp=document.getElementById("busca-cli");if(!inp)return;inp.value="";toggleClearBusca();renderLista();inp.focus();}var _buscaT=null; function buscaDigitada(){ clearTimeout(_buscaT); _buscaT=setTimeout(function(){ renderLista({cache:true}); }, 250); }
+var _listaCache=null, _listaSeq=0;
+async function renderLista(op){
   var cont = document.getElementById("lista-cli");
-  cont.innerHTML = "<div class='loading'>Carregando...</div>";
+  var seq = ++_listaSeq, usaCache = op && op.cache && _listaCache && (Date.now()-_listaCache.t < 120000);
+  if(!usaCache) cont.innerHTML = "<div class='loading'>Carregando...</div>";
   try {
     if(FILTRO==="receber"){ var bEl=document.getElementById("busca-cli"); await renderAReceber(cont, (bEl&&bEl.value)||""); return; }
-    var res0 = await Promise.all([
-      supa("clientes?select=*"),
-      supa("pecas?select=cliente_id,status,prazo,data_entrada,numero_comanda")
-    ]);
-    var clientes = res0[0];
-    var todasPecas = res0[1];
+    var res0;
+    if(usaCache) res0 = [_listaCache.c, _listaCache.p];
+    else {
+      res0 = await Promise.all([
+        supa("clientes?select=*"),
+        supa("pecas?select=id,cliente_id,status,prazo,data_entrada,numero_comanda,prioridade_cliente,prioridade_data,ignorar_urgente")
+      ]);
+      _listaCache = { t: Date.now(), c: res0[0], p: res0[1] };
+    }
+    if(seq !== _listaSeq) return; // já tem uma busca mais nova
+    var clientes = (res0[0]||[]).map(function(c){ return Object.assign({}, c); });
+    var todasPecas = res0[1]||[];
+    var _pPorCli = {}; todasPecas.forEach(function(p){ (_pPorCli[p.cliente_id]=_pPorCli[p.cliente_id]||[]).push(p); });
     if(!clientes||!clientes.length){
       cont.innerHTML = "<div class='vz'><span class='vi2'>🧵</span>Nenhum cliente cadastrado.</div>";
       return;
     }
     clientes = clientes.map(function(cli){
-      cli.pecas = todasPecas.filter(function(p){ return p.cliente_id===cli.id; });
+      cli.pecas = _pPorCli[cli.id] || [];
       return cli;
     });
     clientes.sort(function(a,b){ var da=(a.pecas&&a.pecas.length)?a.pecas.reduce(function(m,p){ return (p.data_entrada&&p.data_entrada>m)?p.data_entrada:m; },""):""; var db=(b.pecas&&b.pecas.length)?b.pecas.reduce(function(m,p){ return (p.data_entrada&&p.data_entrada>m)?p.data_entrada:m; },""):""; if(da===db) return a.nome.localeCompare(b.nome); return db.localeCompare(da); }); var busca = (document.getElementById("busca-cli")||{}).value||"";
