@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 02/12 17:25</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 05/12 15:30</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -188,6 +188,7 @@ input:focus,select:focus{border-color:#0A0A0A}
         <button class="btn-perfil outline" onclick="gerarPDFCliente()">📄 PDF</button>
 <button class="btn-perfil outline" onclick="abrirNovoAg(CLI_ATIVA_ID)">📅 Agendar</button>
 <button class="btn-perfil outline" onclick="abrirEtiqueta()">🛵 Etiqueta</button>
+<button class="btn-perfil outline" onclick="abrirMotoboy()">🛵 Motoboy R$</button>
     </div>
   </div>
   <div class="ftabs">
@@ -1488,6 +1489,7 @@ pp.map(function(p){ return mkPecaHTML(p, comAcoes); }).join("")+
 }).join("");
 }
 function mkPecaHTML(p, comAcoes){
+  if(p.servico==="MOTOBOY") return "<div class='pi' style='padding:12px 16px'><div style='display:flex;justify-content:space-between;align-items:center;gap:10px'><div><div style='font-weight:700;color:#0A0A0A'>🛵 Entrega motoboy</div><div style='font-size:12px;color:#6B6B6B'>"+fdata(p.data_entrega||p.data_entrada)+" · reembolso</div></div><div style='display:flex;align-items:center;gap:8px'><b style='color:#0A0A0A'>"+fval(p.valor||0)+"</b><button class='bm' data-id='"+p.id+"' onclick='excluirPeca(this)' style='color:#B8B8B8'>🗑️</button></div></div></div>";
   var fotoHTML = p.foto_url ? "<img src='"+fotoMini(p.foto_url)+"' class='pfoto' loading='lazy' decoding='async' data-url='"+p.foto_url+"' data-full='"+p.foto_url+"' onerror='fotoCarregaErro(this)' onclick='verFoto(this.dataset.url)'>" : "";
   var html = "<div class='pi'>"+(true ? "<label class='selw'><input type='checkbox' class='selp-cb' value='"+p.id+"' onchange='selAtualizar()'><span></span></label>" : "")+"<div class='pin'>"+fotoHTML+"<div class='pn' style='text-transform:uppercase'>"+p.peca+"</div>"+(p.prioridade_cliente&&p.status!=="entregue"?"<div class='ps' style='color:#B8860B;font-weight:700'>⭐ Prioridade"+(p.prioridade_data?" · para "+fdata(p.prioridade_data):"")+"</div>":"")+(emRetrabalho(p)?"<div class='ps' style='color:#2E5E2E;font-weight:700'>🔁 Retrabalho · sem custo p/ cliente</div>":"")+(p.observacao?"<div class='ps' style='font-style:italic;color:royalblue'>"+p.observacao+"</div>":"")+(p.marca?"<div class='ps' style='text-transform:uppercase;font-weight:700;color:#6B6B6B'>"+p.marca+"</div>":"")+(p.pago_por?"<div class='ps' style='color:#6B4FA0;font-weight:700'>🏬 "+p.pago_por+(p.loja_pago?" · pago":" · a receber")+"</div>":"")+(p.servico?p.servico.split(" + ").map(function(sv){ return "<div class='ps'>• "+sv+"</div>"; }).join(""):"<div class='ps'>—</div>")+(p.sem_custo?"<div style='display:inline-block;font-size:12px;font-weight:700;color:#2E5E2E;background:#E6F2E6;border-radius:10px;padding:2px 8px;margin-top:4px'>🎁 SEM CUSTO</div>":(!(p.valor>0)&&!emRetrabalho(p))?"<div style='display:inline-block;font-size:12px;font-weight:700;color:#B8860B;background:#FFF4D6;border-radius:10px;padding:2px 8px;margin-top:4px'>⚠️ SEM VALOR</div>":(p.valor?"<div style='font-size:13px;font-weight:600;color:#2E2E2E;margin-top:3px'>R$ "+fmtBR(p.valor)+"</div>":""))+"<div class='pc'>"+(p.numero_comanda?"🎫 Nº "+String(p.numero_comanda).padStart(4,"0")+" · ":"")+(p.costureira?"🪡 "+p.costureira+(p.costureira2?" + "+p.costureira2:""):"")+(p.prazo?" · 📅 "+fdata(p.prazo):"")+"</div>"+((p.data_pronto||p.data_entrega)?"<div class='pc' style='color:#2E5E2E'>"+(p.data_pronto?"✅ Pronta "+fdata(p.data_pronto):"")+(p.data_pronto&&p.data_entrega?" · ":"")+(p.data_entrega?"🎁 Entregue "+fdata(p.data_entrega):"")+"</div>":"")+(window.CLI_ATIVA_LOJA?(p.pago_em?"<div style='display:inline-block;margin-top:6px;padding:3px 10px;border-radius:12px;background:#E6F2E6;color:#2E5E2E;font-size:12px;font-weight:700'>✅ PAGA em "+fdata(p.pago_em)+"</div>":"<div style='display:inline-block;margin-top:6px;padding:3px 10px;border-radius:12px;background:#FBEAEA;color:#8B0000;font-size:12px;font-weight:700'>⏳ AGUARDANDO PAGAMENTO</div>"):"")+(p.retrabalho_costureira?"<div class='ps' style='color:#B8860B;font-weight:600'>🔁 Retrabalho: "+p.retrabalho_costureira+(p.retrabalho_valor_costureira?" · R$ "+fmtBR(p.retrabalho_valor_costureira):"")+"</div>":"")+""+(p.confirmado_cliente_em?"<div class='ps' style='color:#2E5E2E;font-weight:600'>✓ Cliente confirmou recebimento em "+fdata(p.confirmado_cliente_em.split("T")[0])+"</div>":"")+"</div><div class='pd'><span class='badge "+(isUrgente(p)?"urgente":p.status)+"'>"+(isUrgente(p)?"🔴 Urgente":slbl(p.status))+"</span><div class='pv'>"+fval(p.valor)+"</div></div></div>";
   if(comAcoes){
@@ -1886,7 +1888,9 @@ var tgCliente = pecas.reduce(function(s,p){ return s+(p.pago_por?0:(p.valor||0))
     var somaDesconto = clientes.reduce(function(s,c){ return s+(c.desconto||0); },0);
     var sd = (tgCliente+somaSaldoAnt-tpCli-somaDesconto)+(tgLoja-tpLoja);
     var mesAtual = (function(){ var dt = new Date(); return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"); })();
-    var svcMes = pecas.reduce(function(s,p){ return s+((p.data_entrada && p.data_entrada.slice(0,7)===mesAtual)?(p.valor||0):0); },0);
+    var svcMes = pecas.reduce(function(s,p){ return s+((p.servico!=="MOTOBOY" && p.data_entrada && p.data_entrada.slice(0,7)===mesAtual)?(p.valor||0):0); },0);
+    var motoMes = pecas.reduce(function(s,p){ return s+((p.servico==="MOTOBOY" && p.data_entrada && p.data_entrada.slice(0,7)===mesAtual)?(p.valor||0):0); },0);
+    at = at.filter(function(p){ return p.servico!=="MOTOBOY"; });
     var recMes = pags.reduce(function(s,p){ return s+((p.data&&p.data.slice(0,7)===mesAtual)?p.valor:0); },0);
     document.getElementById("res-n").innerHTML =
       "<div class='rc'><div class='rn'>"+at.length+"</div><div class='rl'>Ativas</div></div>"+
@@ -1897,7 +1901,8 @@ var tgCliente = pecas.reduce(function(s,p){ return s+(p.pago_por?0:(p.valor||0))
       "<div class='rc'><div class='rn' style='font-size:20px;color:#2E5E2E'>"+fval(tp)+"</div><div class='rl'>Recebido</div></div>"+
       "<div class='rc'><div class='rn' style='font-size:20px;color:#8B0000'>"+fval(sd)+"</div><div class='rl'>A receber</div></div>"+
       "<div class='rc'><div class='rn' style='font-size:20px'>"+fval(svcMes)+"</div><div class='rl'>Serviços este mês</div></div>"+
-      "<div class='rc'><div class='rn' style='font-size:20px;color:#2E5E2E'>"+fval(recMes)+"</div><div class='rl'>Recebido este mês</div></div>";
+      "<div class='rc'><div class='rn' style='font-size:20px;color:#2E5E2E'>"+fval(recMes)+"</div><div class='rl'>Recebido este mês</div></div>"+
+      (motoMes>0?"<div class='rc' style='grid-column:1/-1'><div class='rn' style='font-size:20px'>"+fval(motoMes)+"</div><div class='rl'>🛵 Motoboy pago este mês (para reembolso)</div></div>":"");
 var porMes = {};
         pags.forEach(function(p){ if(!p.data) return; var m=p.data.slice(0,7); porMes[m]=(porMes[m]||0)+(p.valor||0); });
         var porMesSvc = {};
@@ -2338,16 +2343,43 @@ async function abrirEtiqueta(){
     "<div style='display:flex;gap:10px'><div style='flex:2'><label style='font-size:12px;letter-spacing:1px;color:#666'>TELEFONE</label><input id='etq-tel' type='tel' style='"+inp+"' value=\""+esc(c.telefone||"")+"\"></div>"+
     "<div style='flex:1'><label style='font-size:12px;letter-spacing:1px;color:#666'>VOLUMES</label><input id='etq-vol' inputmode='numeric' placeholder='—' style='"+inp+"'></div></div>"+
     "<div style='font-size:12px;color:#888;margin:-4px 0 12px'>Se mudar o endereço, ele fica salvo no cadastro da cliente.</div>"+
+    "<label style='font-size:12px;letter-spacing:1px;color:#666'>🛵 MOTOBOY PAGO POR VOCÊ (R$) · vai para a conta da cliente</label><input id='etq-moto' inputmode='decimal' placeholder='deixe vazio se não pagou' style='"+inp+"'>"+
     "<button onclick='imprimirEtiqueta()' style='width:100%;padding:15px;border:0;border-radius:12px;background:#111;color:#fff;font-size:16px;font-weight:600;letter-spacing:1px'>🖨️ IMPRIMIR ETIQUETA</button></div>";
   ov.addEventListener("click", function(e){ if(e.target===ov) fecharEtiqueta(); });
   document.body.appendChild(ov);
   window._etqEndOrig = c.endereco||"";
+}
+// motoboy que a Allyne paga e cobra da cliente: entra na conta como um item "entregue" sem costureira
+async function lancarMotoboy(valor, data){
+  try{
+    await supa("pecas", {method:"POST", body:{cliente_id:CLI_ATIVA_ID, cliente_nome:CLI_ATIVA, peca:"🛵 ENTREGA MOTOBOY", servico:"MOTOBOY", status:"entregue", valor:valor, data_entrada:data, data_entrega:data, costureira:"", valor_costureira:0, comissao:0}});
+    showToast("🛵 Motoboy "+fval(valor)+" lançado na conta");
+    if(CLI_ATIVA_ID) renderPerfil();
+  }catch(e){ alert("Não foi possível lançar o motoboy: "+e.message); }
+}
+function abrirMotoboy(){
+  var ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.innerHTML = "<div style='background:#fff;border-radius:12px;padding:20px;width:100%;max-width:340px;font-family:DM Sans,sans-serif'>"+
+    "<div style='font-size:16px;font-weight:700;margin-bottom:4px'>🛵 Motoboy</div><div style='font-size:13px;color:#6B6B6B;margin-bottom:12px'>Valor que você pagou. Entra na conta da cliente para ela reembolsar.</div>"+
+    "<input id='mb-v' inputmode='decimal' placeholder='R$ 0,00' style='width:100%;padding:12px;border:1px solid #E8E8E8;border-radius:8px;font-size:16px;margin-bottom:8px'>"+
+    "<input id='mb-d' type='date' value='"+hojeISO()+"' style='width:100%;padding:12px;border:1px solid #E8E8E8;border-radius:8px;font-size:15px;margin-bottom:14px'>"+
+    "<button id='mb-ok' style='width:100%;padding:12px;border:0;border-radius:8px;background:#0A0A0A;color:#fff;font-weight:700;font-size:14px;margin-bottom:8px'>Lançar na conta</button>"+
+    "<button id='mb-x' style='width:100%;padding:10px;border:0;background:none;color:#6B6B6B;font-size:13px'>Cancelar</button></div>";
+  document.body.appendChild(ov);
+  var fecha = function(){ ov.remove(); };
+  ov.onclick = function(e){ if(e.target===ov) fecha(); };
+  ov.querySelector("#mb-x").onclick = fecha;
+  ov.querySelector("#mb-ok").onclick = function(){ var v = parseFloat(String(ov.querySelector("#mb-v").value).replace(/\./g,"").replace(",",".")); if(!(v>0)){ alert("Coloque o valor."); return; } fecha(); lancarMotoboy(v, ov.querySelector("#mb-d").value || hojeISO()); };
+  setTimeout(function(){ ov.querySelector("#mb-v").focus(); }, 50);
 }
 function fecharEtiqueta(){ var o = document.getElementById("etq-ov"); if(o) o.remove(); }
 function imprimirEtiqueta(){
   var g = function(id){ return (document.getElementById(id).value||"").trim(); };
   var nome = g("etq-nome"), end = g("etq-end"), tel = g("etq-tel"), vol = g("etq-vol");
   if(!end){ alert("Coloque o endereço da cliente."); return; }
+  var moto = parseFloat(String(g("etq-moto")).replace(/\./g,"").replace(",","."));
+  if(moto > 0) lancarMotoboy(moto, hojeISO());
   var win = window.open("","_blank");
   if(end !== (window._etqEndOrig||"").trim()){ supa("clientes?id=eq."+CLI_ATIVA_ID,{method:"PATCH",body:{endereco:end}}).catch(function(){}); window._etqEndOrig = end; }
   var esc = function(t){ return String(t==null?"":t).replace(/[&<>"]/g,function(x){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x];}); };

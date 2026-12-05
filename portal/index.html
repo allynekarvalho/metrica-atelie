@@ -211,6 +211,7 @@ function mudarAba(nome) {
   document.querySelectorAll(".painel").forEach(function(p){ p.classList.toggle("active", p.id==="painel-"+nome); });
 }
 function renderPeca(p, tipo) {
+  if(p.servico==="MOTOBOY") return "<div class='pcard' style='padding:14px 16px'><div style='display:flex;justify-content:space-between;align-items:center'><div><div class='pnome'>🛵 Entrega motoboy</div><div class='pserv'>"+fdata(p.data_entrega||p.data_entrada)+" · taxa de entrega</div></div><div class='pnome'>"+fval(p.valor||0)+"</div></div></div>";
   var html = "<div class='pcard"+(tipo==="pecas"&&p.prioridade_cliente?" prioridade":"")+"'>";
 html += "<label class='selw'><input type='checkbox' "+(SEL[p.id]?"checked ":"")+"onchange=\"selToggle('"+p.id+"',this.checked)\"><span></span></label>";
   if(p.foto_url) html += "<img src='"+p.foto_url+"' data-full='"+p.foto_url+"' class='pfoto' loading='lazy' decoding='async' onerror='fotoCarregaErro(this)'>";
