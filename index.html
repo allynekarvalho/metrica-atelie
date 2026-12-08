@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 05/12 15:30</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 08/12 13:00</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -219,8 +219,8 @@ input:focus,select:focus{border-color:#0A0A0A}
   </div>
   <div class="cfg-sec" style="margin-top:16px">
     <div class="cfg-title">💰 Fechamento das costureiras</div>
-    <div class="fr" style="margin-bottom:6px"><div class="fg"><label>Costureira</label><select id="com-cos" onchange="comTrocarCost()"><option value="">Todas</option></select></div><div class="fg"><label>Mês</label><input type="month" id="com-mes" onchange="renderComissoes()"></div></div>
-    <div class="fg" style="margin-bottom:6px"><label>Nº das comandas (opcional)</label><div style="position:relative"><input id="com-nums" inputmode="numeric" placeholder="Ex: 789, 902, 475r" oninput="comNumsDigitando()" style="padding-right:34px"><button type="button" id="com-nums-x" onclick="document.getElementById('com-nums').value='';comSalvarNums();renderComissoes()" style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:#B8B8B8;font-size:20px;cursor:pointer;padding:4px 8px;line-height:1">✕</button></div><div style="font-size:11px;color:#6B6B6B;margin-top:4px">Digite as comandas que a costureira entregou. O fechamento soma só essas, de qualquer mês. Coloque <b>r</b> depois do número (ex: 475r) para somar só o retorno daquela comanda. Fica salvo para cada costureira.</div></div>
+    <div class="fr" style="margin-bottom:6px"><div class="fg"><label>Costureira</label><select id="com-cos" onchange="comTrocarCost()"><option value="">Todas</option></select></div><div class="fg"><label>Mês</label><input type="month" id="com-mes" onchange="comTrocarCost()"></div></div>
+    <div class="fg" style="margin-bottom:6px"><label>Nº das comandas (opcional)</label><div style="position:relative"><input id="com-nums" inputmode="numeric" placeholder="Ex: 789, 902, 475r" oninput="comNumsDigitando()" style="padding-right:34px"><button type="button" id="com-nums-x" onclick="document.getElementById('com-nums').value='';comSalvarNums();renderComissoes()" style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:#B8B8B8;font-size:20px;cursor:pointer;padding:4px 8px;line-height:1">✕</button></div><div style="font-size:11px;color:#6B6B6B;margin-top:4px">Digite as comandas que a costureira entregou. O fechamento soma só essas. A lista fica salva para cada costureira e cada mês. Coloque <b>r</b> depois do número (ex: 475r) para somar só o retorno daquela comanda.</div></div>
     <div id="res-com"></div>
   </div>
   <button class="btn-p" onclick="fazerBackup()" style="margin-top:16px">☁️ Fazer backup no Google Sheets</button>
@@ -2050,19 +2050,22 @@ async function renderComissoes(pecas){
 var _comNumsT=null;
 function comNumsDigitando(){ clearTimeout(_comNumsT); _comNumsT=setTimeout(function(){ comSalvarNums(); renderComissoes(); }, 600); }
 var COM_NUMS_SALVOS = null;
-async function comCarregarNums(){ if(COM_NUMS_SALVOS) return COM_NUMS_SALVOS; COM_NUMS_SALVOS = {}; try{ (await supa("fechamento_comandas?select=*")||[]).forEach(function(r){ COM_NUMS_SALVOS[r.costureira]=r.nums||""; }); }catch(e){} return COM_NUMS_SALVOS; }
+async function comCarregarNums(){ if(COM_NUMS_SALVOS) return COM_NUMS_SALVOS; COM_NUMS_SALVOS = {}; try{ (await supa("fechamento_comandas?select=*")||[]).forEach(function(r){ COM_NUMS_SALVOS[r.costureira+"|"+(r.mes||"")]=r.nums||""; }); }catch(e){} return COM_NUMS_SALVOS; }
 function comSalvarNums(){
   var c = document.getElementById("com-cos").value; if(!c) return;
+  var mes = document.getElementById("com-mes").value || "";
   var v = (document.getElementById("com-nums").value||"").trim();
   if(!COM_NUMS_SALVOS) COM_NUMS_SALVOS = {};
-  if(COM_NUMS_SALVOS[c]===v) return;
-  COM_NUMS_SALVOS[c] = v;
-  supa("fechamento_comandas",{method:"POST", prefer:"resolution=merge-duplicates,return=minimal", body:{costureira:c, nums:v, atualizado_em:new Date().toISOString()}}).then(function(){ showToast("Comandas da "+c+" salvas"); }).catch(function(e){ showToast("Erro ao salvar comandas"); });
+  if((COM_NUMS_SALVOS[c+"|"+mes]||"")===v) return;
+  COM_NUMS_SALVOS[c+"|"+mes] = v;
+  supa("fechamento_comandas?on_conflict=costureira,mes",{method:"POST", prefer:"resolution=merge-duplicates,return=minimal", body:{costureira:c, mes:mes, nums:v, atualizado_em:new Date().toISOString()}}).then(function(){ showToast("Comandas da "+c+" salvas para "+mes.slice(5,7)+"/"+mes.slice(0,4)); }).catch(function(e){ showToast("Erro ao salvar comandas"); });
 }
 async function comTrocarCost(){
   var c = document.getElementById("com-cos").value;
   var sv = await comCarregarNums();
-  document.getElementById("com-nums").value = c ? (sv[c]||"") : "";
+  var _me = document.getElementById("com-mes"); if(!_me.value){ var _h=new Date(); _me.value = _h.getFullYear()+"-"+String(_h.getMonth()+1).padStart(2,"0"); }
+  var mes = _me.value;
+  document.getElementById("com-nums").value = c ? (sv[c+"|"+mes]||"") : "";
   renderComissoes();
 }
 function comNumsLista(){ var el=document.getElementById("com-nums"); var v=(el&&el.value)||""; var out=[]; window.COM_SO_RET=[]; (v.match(/\d+\s*r?/gi)||[]).forEach(function(x){ var n=parseInt(x,10); if(!n) return; if(/r/i.test(x)){ if(COM_SO_RET.indexOf(n)<0) COM_SO_RET.push(n); } if(out.indexOf(n)<0) out.push(n); }); out.forEach(function(n){ if(COM_SO_RET.indexOf(n)>=0 && (v.match(new RegExp("(^|[^\\d])"+n+"(?![\\dr])","i")))) COM_SO_RET.splice(COM_SO_RET.indexOf(n),1); }); return out; }
