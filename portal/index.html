@@ -545,6 +545,8 @@ async function init() {
       return;
     }
     CLI = clientes[0];
+    // desconto/saldo anterior alterados há menos de 15 min: cliente ainda vê os valores anteriores
+    if(CLI.fin_alterado_em && (Date.now() - new Date(CLI.fin_alterado_em).getTime()) < 15*60*1000){ if(CLI.desconto_publico != null) CLI.desconto = CLI.desconto_publico; if(CLI.saldo_publico != null) CLI.saldo_anterior = CLI.saldo_publico; }
     document.getElementById("cli-nome").textContent = CLI.nome;
     document.getElementById("cli-sub").textContent = "Acompanhamento das suas peças";
     TODAS_PECAS = await supa("pecas?cliente_id=eq."+CLI.id+"&order=data_entrada.desc,criado_em.desc");
