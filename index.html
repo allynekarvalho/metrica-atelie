@@ -1455,11 +1455,17 @@ async function renderPerfil(){
       var caixa = function(lbl, val, cor){ return "<div style='background:#fff;border:1px solid #E8E8E8;border-radius:10px;padding:14px 16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center'><div style='font-size:12px;font-weight:700;color:#0A0A0A;text-transform:uppercase;letter-spacing:.5px'>"+lbl+"</div><div style='font-size:18px;font-weight:700;color:"+cor+"'>"+val+"</div></div>"; };
       var hE = abertasE.length ? caixa("⏳ Entregues · falta pagar", fval(totAbE), "#8B0000") + mkEntradasHTML(abertasE, false) : caixa("Entregues", "Tudo pago ✓", "#2E5E2E");
       if(pagasE.length){
+        // entregues pagas: mês atual aberto; meses anteriores fechados (vira o mês, começa do zero)
         var gE = {}; pagasE.forEach(function(p){ var d=(p.data_entrega||p.data_entrada||""); var m=d?d.slice(0,7):"sem-data"; (gE[m]=gE[m]||[]).push(p); });
-        var totPagasE = pagasE.reduce(function(s,p){ return s+(p.valor||0); },0);
-        hE += "<details style='background:#fff;border-radius:10px;margin:16px 0 10px;overflow:hidden'><summary style='display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;list-style:none;color:#2E5E2E;font-weight:700;font-size:14px'><span>✅ Já pagas <span style='font-weight:400;color:#6B6B6B'>("+pagasE.length+" peça"+(pagasE.length!==1?"s":"")+")</span></span><span style='white-space:nowrap'>"+fval(totPagasE)+" ›</span></summary>"+
-          Object.keys(gE).sort().reverse().map(function(m){ var pp=gE[m], t=pp.reduce(function(s,p){ return s+(p.valor||0); },0);
-            return "<details style='border-top:1px solid #EEE'><summary style='display:flex;justify-content:space-between;align-items:center;padding:12px 16px;cursor:pointer;list-style:none;color:#0A0A0A;font-weight:600;font-size:13px'><span>"+(m==="sem-data"?"Sem data":relmNomeMes(m))+" <span style='font-weight:400;color:#6B6B6B'>("+pp.length+")</span></span><span style='white-space:nowrap'>"+fval(t)+" ›</span></summary>"+mkEntradasHTML(pp, false)+"</details>"; }).join("")+"</details>";
+        var somaE = function(pp){ return pp.reduce(function(s,p){ return s+(p.valor||0); },0); };
+        var nomeM = function(m){ return m==="sem-data"?"Sem data":relmNomeMes(m); };
+        var doMes = gE[MES_ATUAL_ENT] || [];
+        hE += "<div style='background:#fff;border:1px solid #E8E8E8;border-radius:10px;padding:14px 16px;margin:16px 0 12px;display:flex;justify-content:space-between;align-items:center'><div><div style='font-size:12px;font-weight:700;color:#0A0A0A;text-transform:uppercase;letter-spacing:.5px'>✅ Entregues do mês · "+nomeM(MES_ATUAL_ENT)+"</div><div style='font-size:11px;color:#6B6B6B;margin-top:2px'>"+doMes.length+" peça"+(doMes.length!==1?"s":"")+" · já pagas</div></div><div style='font-size:18px;font-weight:700;color:#2E5E2E;white-space:nowrap;margin-left:10px'>"+fval(somaE(doMes))+"</div></div>"+
+          (doMes.length ? mkEntradasHTML(doMes, false) : "<div class='vz' style='padding:14px'>Nenhuma peça entregue e paga neste mês ainda.</div>");
+        var antigos = Object.keys(gE).filter(function(m){ return m!==MES_ATUAL_ENT; }).sort().reverse();
+        if(antigos.length) hE += "<div style='font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#9A9A9A;margin:18px 2px 8px'>Meses anteriores</div>"+
+          antigos.map(function(m){ var pp=gE[m];
+            return "<details style='background:#fff;border-radius:10px;margin-bottom:8px;overflow:hidden'><summary style='display:flex;justify-content:space-between;align-items:center;padding:13px 16px;cursor:pointer;list-style:none;color:#0A0A0A;font-weight:600;font-size:14px'><span>"+nomeM(m)+" <span style='font-weight:400;color:#6B6B6B'>("+pp.length+")</span></span><span style='white-space:nowrap'>"+fval(somaE(pp))+" ›</span></summary>"+mkEntradasHTML(pp, false)+"</details>"; }).join("");
       }
       document.getElementById("fp-e").innerHTML = hE;
     }
