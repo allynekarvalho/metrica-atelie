@@ -431,12 +431,19 @@ var html = "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='UTF-8'><meta 
 "window.addEventListener('load',function(){setTimeout(function(){try{html2canvas(document.getElementById('cap'),{useCORS:true,scale:2,backgroundColor:'#fff'}).then(function(c){c.toBlob(function(b){ARQ=new File([b],'pecas-metrica.png',{type:'image/png'});pronto();},'image/png');}).catch(pronto);}catch(e){pronto();}},300);});"+
 "function copiarPix(){var t=document.getElementById('pixk').textContent;var ok=function(){alert('Chave Pix copiada: '+t);};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok).catch(function(){prompt('Copie a chave Pix:',t);});}else{prompt('Copie a chave Pix:',t);}}function enviar(){if(ARQ&&navigator.canShare&&navigator.canShare({files:[ARQ]})){navigator.share({files:[ARQ]}).catch(function(){});return;}"+
 "if(ARQ){var u=URL.createObjectURL(ARQ),a=document.createElement('a');a.href=u;a.download='pecas-metrica.png';document.body.appendChild(a);a.click();a.remove();alert('A imagem foi salva. Agora é só mandar pelo WhatsApp.');return;}window.print();}</scr"+"ipt></body></html>";
-var blob = new Blob([html], {type:"text/html"});
-var url = URL.createObjectURL(blob);
-var a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
-document.body.appendChild(a); a.click(); document.body.removeChild(a);
-setTimeout(function(){ URL.revokeObjectURL(url); }, 10000);
+// abre dentro do próprio portal (sem nova aba), com botão Voltar
+var ov = document.getElementById("selOverlay"); if(ov) ov.remove();
+ov = document.createElement("div"); ov.id = "selOverlay";
+ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column";
+ov.innerHTML = "<div style='display:flex;align-items:center;padding:10px 12px;border-bottom:1px solid #eee;padding-top:max(10px,env(safe-area-inset-top))'><button onclick='fecharSelOverlay()' style='border:0;background:#F2F2F2;border-radius:18px;padding:8px 16px;font-size:15px;font-weight:600;color:#0A0A0A'>‹ Voltar</button></div>";
+var fr = document.createElement("iframe");
+fr.setAttribute("allow","web-share; clipboard-write");
+fr.style.cssText = "flex:1;width:100%;border:0";
+fr.srcdoc = html;
+ov.appendChild(fr); document.body.appendChild(ov);
+document.body.style.overflow = "hidden";
 }
+function fecharSelOverlay(){ var ov = document.getElementById("selOverlay"); if(ov) ov.remove(); document.body.style.overflow = ""; }
 var CLI = null;
 var PAGAMENTOS = [];
 // Conta atual: resumo simples do que está em aberto (o que já foi quitado fica no histórico)
