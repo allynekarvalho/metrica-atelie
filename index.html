@@ -1429,6 +1429,7 @@ async function renderPerfil(){
     var prontos = ativas.filter(function(p){ return p.status==="pronto"; });
     var entregues = pecas.filter(function(p){ return p.status==="entregue"; });
     document.getElementById("p-meta").textContent = ativas.length+" peça"+(ativas.length!==1?"s":"")+" ativa"+(ativas.length!==1?"s":"")+" · "+pecas.length+" total";
+    document.getElementById("ft-p").textContent = "Peças"+(emAndamento.length?" ("+emAndamento.length+")":"");
     document.getElementById("ft-pr").textContent = "✅ Prontos"+(prontos.length?" ("+prontos.length+")":"");
     document.getElementById("fp-p").innerHTML = mkEntradasHTML(emAndamento, true) || "<div class='vz'><span class='vi2'>🧵</span>Nenhuma peça em andamento.</div>";
     document.getElementById("fp-pr").innerHTML = mkEntradasHTML(prontos, true) || "<div class='vz'><span class='vi2'>✅</span>Nenhuma peça pronta.</div>";
