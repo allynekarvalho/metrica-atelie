@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 10/12 08:50</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 10/12 12:50</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -2154,7 +2154,8 @@ return "<div class='item-peca'>"+
 (numsDist.length>1?"<div class='label'>Nº "+String(pc.numero_comanda).padStart(4,"0")+(pc.data_entrada?" · "+fdata(pc.data_entrada):"")+"</div>":"")+
 "<div class='pc-nome'>"+pc.peca+(pc.marca?" <span class='pc-marca'>· "+pc.marca+"</span>":"")+"</div>"+
 "<div class='servico'>"+(pc.servico||"")+"</div>"+
-"<div class='vcos'>"+(pc.costureira?"Costureira: <b>"+pc.costureira+"</b> · ":"")+"Valor: R$ "+(Number(pc.valor_costureira)>0?"<b>"+fmtBR(pc.valor_costureira)+"</b>":"__________")+"</div>"+
+"<div class='vcos'>"+(pc.retrabalho_costureira?"1ª vez · ":"")+(pc.costureira?"Costureira: <b>"+pc.costureira+"</b> · ":"")+"Valor: R$ "+(Number(pc.valor_costureira)>0?"<b>"+fmtBR(pc.valor_costureira)+"</b>":"__________")+"</div>"+
+(pc.retrabalho_costureira?"<div style='margin-top:6px;border:2px solid #000;border-radius:6px;padding:6px 8px'><div style='font-size:13px;font-weight:800'>🔁 RETORNO"+(pc.retrabalho_data?" "+fdata(pc.retrabalho_data):"")+" · REFAZER</div><div class='vcos' style='margin-top:3px'>Costureira: <b>"+pc.retrabalho_costureira+"</b> · Valor: R$ "+(Number(pc.retrabalho_valor_costureira)>0?"<b>"+fmtBR(pc.retrabalho_valor_costureira)+"</b>":"__________")+"</div><div style='font-size:12px;font-weight:700;margin-top:2px'>Sem custo para a cliente</div></div>":"")+
 "</div>";
 }).join("<hr class='sep'>");
 var corpo = "<div class='via'>"+
