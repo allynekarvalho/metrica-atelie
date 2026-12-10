@@ -465,6 +465,7 @@ function contaSimplesHTML(pecas, pags, saldoAnt, desconto){
     ln("🧵","Peças em andamento", g.andamento)+
     ln("✅","Peças prontas", g.pronto)+
     ln("🎁","Peças entregues", g.entregue)+
+    (pago > 0.009 ? "<div style='display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #0A0A0A;font-size:15px;font-weight:700;color:#0A0A0A'><span>Valor total</span><b style='white-space:nowrap'>"+fval(total+pago)+"</b></div>" : "")+
     ln("💵","Já pagou", pago, true)+
     "<div style='display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px;border-top:2px solid #0A0A0A;font-size:16px;font-weight:700;color:#0A0A0A'><span>Falta pagar</span><span>"+fval(Math.max(0,total))+"</span></div>"+
     (itens.length ? "<details style='margin-top:6px'><summary style='font-size:12px;color:#9A9A9A;cursor:pointer;list-style:none'>Ver peças ›</summary><div style='margin-top:4px'>"+lista+"</div></details>" : "")+
