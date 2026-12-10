@@ -506,7 +506,8 @@ function renderTudo() {
   var subtotalP = saldoAnt+pecasSum;
   var linhaP = function(lbl, val, opts){ opts=opts||{}; return "<div style='display:flex;justify-content:space-between;align-items:center;padding:"+(opts.pad||"7px")+" 0'><div style='font-size:"+(opts.fs||"13px")+";color:"+(opts.lc||"#6B6B6B")+";font-weight:"+(opts.lw||"400")+"'>"+lbl+"</div><div style='font-size:"+(opts.fs||"13px")+";font-weight:"+(opts.vw||"600")+";color:"+(opts.vc||"#0A0A0A")+"'>"+val+"</div></div>"; };
   var resumoHTML = "<div style='background:#fff;border-radius:10px;padding:18px 16px;margin-bottom:12px'>"+
-    "<div style='display:flex;justify-content:space-between;align-items:baseline'><div style='font-size:14px;font-weight:700;color:#0A0A0A;text-transform:uppercase;letter-spacing:.5px'>"+(saldo>0.009?"Total a pagar":"Situação")+"</div><div style='font-size:24px;font-weight:700;color:"+corP+"'>"+(saldo>0.009?"R$ "+fmtBR(saldo):"Tudo pago ✓")+"</div></div>"+
+    "<div style='display:flex;justify-content:space-between;align-items:baseline'><div style='font-size:14px;font-weight:700;color:#0A0A0A;text-transform:uppercase;letter-spacing:.5px'>"+(saldo>0.009?"Total a pagar":(saldo<-0.009?"Seu crédito":"Situação"))+"</div><div style='font-size:24px;font-weight:700;color:"+corP+"'>"+(saldo>0.009?"R$ "+fmtBR(saldo):(saldo<-0.009?"R$ "+fmtBR(-saldo):"Tudo pago ✓"))+"</div></div>"+
+    (saldo<-0.009?"<div style='margin-top:8px;font-size:13px;color:#2E5E2E'>Você pagou "+fval(-saldo)+" a mais. Esse valor será descontado das próximas peças. 🌸</div>":"")+
     separaHTML+
     ((totPg>0.009||desconto>0.009) ? "<details style='margin-top:10px'><summary style='font-size:12px;color:#9A9A9A;cursor:pointer;list-style:none'>📜 Histórico completo ›</summary><div style='margin-top:8px'>"+
     linhaP("Total das peças", fval(subtotalP)||"R$ 0,00", {lc:"#0A0A0A",lw:"600"})+

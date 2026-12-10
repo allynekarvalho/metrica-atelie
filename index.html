@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 09/12 19:30</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 10/12 08:15</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -1606,9 +1606,9 @@ async function renderFinanceiro(){
     ALP.itens.forEach(function(i){ if(i.p.status==="entregue") faltaEnt+=i.falta; else faltaAt+=i.falta; });
     var faltaAnt = Math.max(0, +(saldoAnt-ALP.antPago).toFixed(2));
     var linhaS = function(ico, lbl, v){ return "<div style='display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid #F0F0F0;font-size:14px;color:#0A0A0A'><span>"+ico+" "+lbl+"</span><b style='white-space:nowrap'>"+fval(v)+"</b></div>"; };
-    var separaHTML = saldo>0.009 ? contaAtualHTML(ALP, faltaAnt) : "<div style='margin-top:10px;font-size:13px;color:#2E5E2E'>Conta zerada. Novas peças começam uma conta nova. 🌸</div>";
+    var separaHTML = saldo>0.009 ? contaAtualHTML(ALP, faltaAnt) : (saldo<-0.009 ? "<div style='margin-top:10px;font-size:13px;color:#2E5E2E'>Pagou "+fval(-saldo)+" a mais. Esse crédito será descontado das próximas peças. 🌸</div>" : "<div style='margin-top:10px;font-size:13px;color:#2E5E2E'>Conta zerada. Novas peças começam uma conta nova. 🌸</div>");
     var resumoHTML = "<div style='background:#fff;border:1px solid #E8E8E8;border-radius:10px;padding:18px 16px;margin-bottom:12px'>"+
-      "<div style='display:flex;justify-content:space-between;align-items:baseline'><div style='font-size:14px;font-weight:700;color:#0A0A0A;text-transform:uppercase;letter-spacing:.5px'>"+(saldo>0.009?"Total a pagar":"Situação")+"</div><div style='font-size:26px;font-weight:700;color:"+cor+"'>"+(saldo>0.009?fval(saldo):"Tudo pago ✓")+"</div></div>"+
+      "<div style='display:flex;justify-content:space-between;align-items:baseline'><div style='font-size:14px;font-weight:700;color:#0A0A0A;text-transform:uppercase;letter-spacing:.5px'>"+(saldo>0.009?"Total a pagar":(saldo<-0.009?"Crédito da cliente":"Situação"))+"</div><div style='font-size:26px;font-weight:700;color:"+cor+"'>"+(saldo>0.009?fval(saldo):(saldo<-0.009?fval(-saldo):"Tudo pago ✓"))+"</div></div>"+
       separaHTML+
       "<details style='margin-top:12px'><summary style='font-size:12px;color:#9A9A9A;cursor:pointer;list-style:none'>📜 Histórico completo (contas anteriores) ›</summary><div style='margin-top:8px'>"+
       (saldoAntD?linha("Saldo anterior (enviado por PDF)", fval(saldoAntD)):"")+
