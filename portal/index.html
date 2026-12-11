@@ -91,7 +91,7 @@ body{padding-bottom:70px}
 <div class="body" id="body">
   <div class="loading">Buscando suas peças...</div>
 </div>
-<div id="sel-bar" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1C1C1C;border-top:1px solid #3A3A3A;padding:10px 14px;gap:8px;align-items:center"><span id="sel-n" style="flex:1;font-size:13px;color:#fff;font-weight:600"></span><button class="btn-pix" onclick="selImprimir()">🖨️ Imprimir</button><button class="btn-pix" onclick="selEnviar()" style="background:#25D366;border-color:#25D366;color:#fff">💬 Enviar</button><button class="btn-pix" onclick="selLimpar()">✕</button></div>
+<div id="sel-bar" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#1C1C1C;border-top:1px solid #3A3A3A;padding:10px 14px;gap:8px;align-items:center"><span id="sel-n" style="flex:1;font-size:13px;color:#fff;font-weight:600"></span><button class="btn-pix" id="sel-conf" onclick="selConfirmar()" style="display:none;background:#2E5E2E;border-color:#2E5E2E;color:#fff">✓ Recebi</button><button class="btn-pix" onclick="selImprimir()">🖨️ Imprimir</button><button class="btn-pix" onclick="selEnviar()" style="background:#25D366;border-color:#25D366;color:#fff">💬 Enviar</button><button class="btn-pix" onclick="selLimpar()">✕</button></div>
 <div class="footer"><p>Métrica Ateliê · Cuiabá, MT</p></div>
 <script>
 var SUPA_URL = "https://trzjmdrwjqvuzbzbxbhu.supabase.co";
@@ -345,7 +345,8 @@ function renderEntregues(entregues, falta){
     var g = {}; pagas.forEach(function(p){ var m=String(p.data_entrega||p.data_entrada||"").slice(0,7)||"sem-data"; (g[m]=g[m]||[]).push(p); });
     h += "<div class='secao-titulo' style='margin-top:18px'>✅ Já pagas</div>";
     h += Object.keys(g).sort().reverse().map(function(m){ var pp=g[m], tot=pp.reduce(function(s,p){ return s+valCli(p); },0);
-      return "<details style='border:1px solid #333;border-radius:10px;margin-bottom:8px'><summary style='display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:#fff'><span>✅ "+(m==="sem-data"?"Sem data":relmNomeMes(m))+" <span style='font-weight:400;color:#aaa'>("+pp.length+" peça"+(pp.length!==1?"s":"")+")</span></span><span style='white-space:nowrap'>"+fval(tot)+" ›</span></summary><div style='padding:0 8px 8px'>"+pp.map(function(p){ return renderPeca(p,"entregues"); }).join("")+"</div></details>"; }).join("");
+      var mAt = new Date(); mAt = mAt.getFullYear()+"-"+String(mAt.getMonth()+1).padStart(2,"0");
+      return "<details"+(m===mAt?" open":"")+" style='border:1px solid #333;border-radius:10px;margin-bottom:8px'><summary style='display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:#fff'><span>✅ "+(m==="sem-data"?"Sem data":relmNomeMes(m))+" <span style='font-weight:400;color:#aaa'>("+pp.length+" peça"+(pp.length!==1?"s":"")+")</span></span><span style='white-space:nowrap'>"+fval(tot)+" ›</span></summary><div style='padding:0 8px 8px'>"+pp.map(function(p){ return renderPeca(p,"entregues"); }).join("")+"</div></details>"; }).join("");
   }
   return h;
 }
@@ -407,6 +408,19 @@ var bar = document.getElementById("sel-bar"); if(!bar) return;
 var n = Object.keys(SEL).length;
 bar.style.display = n ? "flex" : "none";
 document.getElementById("sel-n").textContent = n+" selecionada"+(n>1?"s":"");
+var cf = document.getElementById("sel-conf"); if(cf) cf.style.display = selPecas().some(function(p){ return p.status==="entregue" && !p.confirmado_cliente_em; }) ? "" : "none";
+}
+async function selConfirmar(){
+var pp = selPecas().filter(function(p){ return p.status==="entregue" && !p.confirmado_cliente_em; }); if(!pp.length) return;
+if(!confirm("Confirmar o recebimento de "+pp.length+" peça"+(pp.length>1?"s":"")+"?")) return;
+var agora = new Date().toISOString();
+try {
+  var res = await supaPatch("pecas?id=in.("+pp.map(function(p){ return p.id; }).join(",")+")", { confirmado_cliente_em: agora });
+  if(!res.ok) throw new Error("patch falhou");
+  pp.forEach(function(p){ p.confirmado_cliente_em = agora; });
+  SEL = {}; renderTudo(); selAtualizar();
+  alert("Recebimento confirmado ✓");
+} catch(e){ alert("Não foi possível confirmar. Tente de novo."); }
 }
 function selLimpar(){ SEL = {}; renderTudo(); }
 function escH(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
