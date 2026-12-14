@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 10/12 12:50</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 14/12 12:55</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -332,7 +332,7 @@ input:focus,select:focus{border-color:#0A0A0A}
   <div class="mo">
     <div class="mh"></div>
     <h2 id="mst-cli"></h2><p class="msub" id="mst-peca"></p>
-    <div class="fg"><label>Costureira</label><select id="mst-cos"></select></div>
+    <div class="fg"><label id="mst-cos-lbl">Costureira</label><select id="mst-cos"></select></div>
 <div class="fr"><div class="fg"><label>Valor costureira (R$)</label><div class="vw"><span class="vp">R$</span><input type="number" id="mst-valcos" class="vi" placeholder="0,00" min="0" step="0.01" oninput="calcComSt()"></div></div><div class="fg"><label>Comissão 45%</label><div class="vw"><span class="vp">R$</span><input type="number" id="mst-com" class="vi" placeholder="0,00" readonly style="background:#F5F5F5;color:#B8B8B8"></div></div></div>
     <div class="sg">
       <button class="sb" onclick="setStatus('aguardando')"><span class="ico">⏳</span>Aguardando</button>
@@ -1799,7 +1799,9 @@ function abrirSt(btn){
   document.getElementById("mst-peca").textContent = btn.dataset.peca+(btn.dataset.serv?" · "+btn.dataset.serv:"");
   document.getElementById("mst-cos").innerHTML = optsCostureiras(btn.dataset.cos||"");
   document.getElementById("mst-valcos").value = ""; document.getElementById("mst-com").value = "";
-  supa("pecas?id=eq."+btn.dataset.id+"&select=valor_costureira,comissao").then(function(r){ if(r && r[0] && r[0].valor_costureira){ document.getElementById("mst-valcos").value = r[0].valor_costureira; document.getElementById("mst-com").value = Number(r[0].comissao||0).toFixed(2); } }).catch(function(){});
+  document.getElementById("mst-cos-lbl").textContent = "Costureira"; var rtx=document.getElementById("mst-ret"); if(rtx) rtx.remove();
+  supa("pecas?id=eq."+btn.dataset.id+"&select=valor_costureira,comissao,retrabalho_costureira,retrabalho_valor_costureira").then(function(r){ if(r && r[0] && r[0].retrabalho_costureira){ document.getElementById("mst-cos-lbl").textContent = "Costureira · 1ª vez"; var d=document.createElement("div"); d.id="mst-ret"; d.style.cssText="background:#FFF6E5;border:1px solid #E8C77A;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;color:#7A5A12;font-weight:600"; d.innerHTML="🔁 Retrabalho: <b>"+r[0].retrabalho_costureira+"</b> · R$ "+fmtBR(Number(r[0].retrabalho_valor_costureira)||0)+"<div style='font-weight:400;margin-top:2px'>Sem custo para a cliente · cada costureira recebe o seu valor no fechamento</div>"; var sg=document.querySelector("#mod-st .sg"); sg.parentNode.insertBefore(d, sg); }
+    if(r && r[0] && r[0].valor_costureira){ document.getElementById("mst-valcos").value = r[0].valor_costureira; document.getElementById("mst-com").value = Number(r[0].comissao||0).toFixed(2); } }).catch(function(){});
   document.getElementById("mod-st").classList.add("open");
 }
 async function toggleIgnorarUrgencia(btn){
@@ -1994,11 +1996,15 @@ async function renderComissoes(pecas){
     var feito = p.status==="pronto" || p.status==="entregue";
     var dia = p.data_pronto || (feito ? (p.data_entrega||p.data_entrada) : null);
     var vc = Number(p.valor_costureira)||0;
-    if(p.costureira && vc>0 && entra(dia, p.numero_comanda)){
+    // peça que voltou para refazer: a data de pronto passa a ser a do retrabalho; o serviço original já foi pago antes
+    // o serviço original fica no mês em que foi feito/entregue da 1ª vez (não entra de novo no mês do retrabalho)
+    if(p.retrabalho_data && dia && dia >= p.retrabalho_data){ var d1 = [p.data_entrega, p.data_entrada].filter(function(x){ return x && x < p.retrabalho_data; })[0]; dia = d1 || dia; }
+    var origRepetido = false;
+    if(p.costureira && vc>0 && !origRepetido && entra(dia, p.numero_comanda)){
       add(p.costureira, {dia:dia, num:p.numero_comanda, cli:p.cliente_nome||"", peca:p.peca, serv:p.servico, val:vc, vcli:(p.sem_custo?0:(Number(p.valor)||0)), com:+(vc*0.45).toFixed(2), semData:!p.data_pronto && !!dia, andamento:!dia});
     }
     var v2 = Number(p.valor_costureira2)||0;
-    if(p.costureira2 && v2>0 && entra(dia, p.numero_comanda)){
+    if(p.costureira2 && v2>0 && !origRepetido && entra(dia, p.numero_comanda)){
       add(p.costureira2, {dia:dia, num:p.numero_comanda, cli:p.cliente_nome||"", peca:p.peca+" (dividida)", serv:p.servico, val:v2, vcli:0, com:+(v2*0.45).toFixed(2), semData:!p.data_pronto && !!dia, andamento:!dia});
     }
     var rv = Number(p.retrabalho_valor_costureira)||0;
