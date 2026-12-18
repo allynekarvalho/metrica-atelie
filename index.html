@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 14/12 12:55</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 18/12 10:50</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -1455,7 +1455,7 @@ async function renderPerfil(){
       var totAbE = abertasE.reduce(function(s,p){ return s+(FALTA_E[p.id]||0); },0);
       var caixa = function(lbl, val, cor){ return "<div style='background:#fff;border:1px solid #E8E8E8;border-radius:10px;padding:14px 16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center'><div style='font-size:12px;font-weight:700;color:#0A0A0A;text-transform:uppercase;letter-spacing:.5px'>"+lbl+"</div><div style='font-size:18px;font-weight:700;color:"+cor+"'>"+val+"</div></div>"; };
       // tudo por mês de entrega; cada peça com etiqueta PAGA / FALTA PAGAR
-      window.ENT_FALTA = {}; entregues.forEach(function(p){ ENT_FALTA[p.id] = abertasE.indexOf(p) >= 0 ? ((FALTA_E[p.id]||0) > 0.009 ? FALTA_E[p.id] : -1) : 0; });
+      window.ENT_FALTA = null; // etiqueta FALTA PAGAR/PAGA por peça: não mostra para clientes (só no resumo do mês)
       var hE = abertasE.length ? caixa("⏳ Entregues · falta pagar", fval(totAbE), "#8B0000") : (entregues.length ? caixa("Entregues", "Tudo pago ✓", "#2E5E2E") : "");
       var gE = {}; entregues.forEach(function(p){ var d=(p.data_entrega||p.data_entrada||""); var m=d?d.slice(0,7):"sem-data"; (gE[m]=gE[m]||[]).push(p); });
       var mesesE = Object.keys(gE).sort().reverse();
