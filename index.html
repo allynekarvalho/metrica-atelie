@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 18/12 10:50</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 21/12 18:30</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -2419,7 +2419,53 @@ function imprimirEtiqueta(){
   win.document.write(html); win.document.close(); win.addEventListener("afterprint",function(){setTimeout(function(){try{win.close();}catch(e){}},300);});
   setTimeout(function(){ try{ win.print(); }catch(e){} }, 600);
 }
-async function gerarPDFCliente(){
+// 📄 PDF: escolher entre peças em aberto (como antes) ou relatório de um período, com valores
+function gerarPDFCliente(){
+  var d = new Date(); var ini = new Date(d.getFullYear(), d.getMonth()-3, 1);
+  var iniISO = ini.getFullYear()+"-"+String(ini.getMonth()+1).padStart(2,"0")+"-01";
+  var ov = document.getElementById("pdf-escolha"); if(ov) ov.remove();
+  ov = document.createElement("div"); ov.id = "pdf-escolha"; ov.className = "mov open";
+  ov.innerHTML = "<div class='mo'><div class='mh'></div><h2 style='color:#0A0A0A'>📄 Imprimir para a cliente</h2><p class='msub'>"+CLI_ATIVA+"</p>"+
+    "<button class='btn-p' style='width:100%;margin-bottom:14px' onclick='document.getElementById(\"pdf-escolha\").remove(); gerarPDFAberto()'>Peças em aberto (sem valores)</button>"+
+    "<div style='border-top:1px solid #eee;padding-top:14px;font-weight:700;font-size:13px;margin-bottom:8px;color:#0A0A0A'>Relatório do período (com valores)</div>"+
+    "<div class='fr'><div class='fg'><label>De</label><input type='date' id='pdf-de' value='"+iniISO+"'></div><div class='fg'><label>Até</label><input type='date' id='pdf-ate' value='"+hojeISO()+"'></div></div>"+
+    "<button class='btn-p' style='width:100%' onclick='gerarPDFPeriodo()'>Imprimir período</button>"+
+    "<button class='btn-s' onclick='document.getElementById(\"pdf-escolha\").remove()'>Cancelar</button></div>";
+  ov.addEventListener("click", function(e){ if(e.target===ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
+async function gerarPDFPeriodo(){
+  var de = document.getElementById("pdf-de").value, ate = document.getElementById("pdf-ate").value;
+  if(!de || !ate || de > ate){ alert("Confira as datas."); return; }
+  var win = window.open("","_blank"); document.getElementById("pdf-escolha").remove();
+  var pecas = await supa("pecas?cliente_id=eq."+CLI_ATIVA_ID+"&data_entrada=gte."+de+"&data_entrada=lte."+ate+"&order=data_entrada.asc");
+  var pags = await supa("pagamentos?cliente_id=eq."+CLI_ATIVA_ID+"&data=gte."+de+"&data=lte."+ate+"&order=data.asc");
+  var fd = function(x){ return x ? x.split("-").reverse().join("/") : ""; };
+  var meses = {}; (pecas||[]).forEach(function(p){ var m = (p.data_entrada||"").slice(0,7); (meses[m]=meses[m]||[]).push(p); });
+  var tot = 0, n = 0;
+  var corpo = Object.keys(meses).sort().map(function(m){
+    var pp = meses[m], sub = 0;
+    var linhas = pp.map(function(p){
+      var v = p.sem_custo ? 0 : valCli(p); sub += v; n++;
+      var vt = emRetrabalho(p) ? "Retrabalho" : (p.sem_custo ? "Sem custo" : (v ? fval(v) : "—"));
+      return "<div class='lin'><div class='l1'><span>"+fd(p.data_entrada).slice(0,5)+" · <b>"+_escI(p.peca)+"</b></span><span class='v'>"+vt+"</span></div>"+(p.servico?"<div class='l2'>"+_escI(p.servico)+"</div>":"")+"<div class='l2'>"+slbl(p.status)+(p.numero_comanda?" · Nº "+String(p.numero_comanda).padStart(4,"0"):"")+"</div></div>";
+    }).join("");
+    tot += sub;
+    return "<div class='mes'>"+relmNomeMes(m)+"</div>"+linhas+"<div class='sub'><span>Total do mês</span><span>"+fval(sub)+"</span></div>";
+  }).join("");
+  var totPg = (pags||[]).reduce(function(a,b){ return a+(Number(b.valor)||0); },0);
+  var pgHtml = (pags||[]).length ? "<div class='mes'>Pagamentos no período</div>"+pags.map(function(g){ return "<div class='lin'><div class='l1'><span>"+fd(g.data)+(g.forma?" · "+_escI(g.forma):"")+"</span><span class='v'>"+fval(g.valor)+"</span></div></div>"; }).join("")+"<div class='sub'><span>Total pago</span><span>"+fval(totPg)+"</span></div>" : "";
+  var html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='format-detection' content='telephone=no'><style>@page{size:80mm auto;margin:0}*{box-sizing:border-box}body{font-family:Arial,sans-serif;width:76mm;margin:0 auto;padding:3mm 2mm;color:#000;font-size:12px}h1{font-size:15px;margin:0;text-align:center;letter-spacing:1px}.c{text-align:center}.cli{font-size:14px;font-weight:700;text-align:center;margin-top:6px;text-transform:uppercase}.per{text-align:center;font-size:11px;margin:2px 0 8px}.mes{font-weight:700;text-transform:uppercase;border-bottom:1.5px solid #000;margin:10px 0 4px;padding-bottom:2px}.lin{border-bottom:1px dashed #999;padding:4px 0}.l1{display:flex;justify-content:space-between;gap:6px}.l2{font-size:11px;color:#333;margin-top:1px}.v{white-space:nowrap;font-weight:700}.sub{display:flex;justify-content:space-between;font-weight:700;padding:4px 0}.tot{display:flex;justify-content:space-between;font-size:15px;font-weight:800;border-top:2px solid #000;border-bottom:2px solid #000;padding:6px 0;margin-top:10px}.rod{text-align:center;font-size:10px;margin-top:10px}</style></head><body>"+
+    "<h1>MÉTRICA ATELIÊ</h1><div class='c' style='font-size:10px'>Allyne Carvalho · Cuiabá, MT</div>"+
+    "<div class='cli'>"+_escI(CLI_ATIVA)+"</div><div class='per'>Período: "+fd(de)+" a "+fd(ate)+" · "+n+" peça"+(n!==1?"s":"")+"</div>"+
+    (n ? corpo : "<div class='c' style='margin:14px 0'>Nenhuma peça neste período.</div>")+
+    "<div class='tot'><span>Total do período</span><span>"+fval(tot)+"</span></div>"+pgHtml+
+    "<div class='rod'>Emitido em "+fd(hojeISO())+" · Métrica Ateliê</div></body></html>";
+  win.document.write(html); win.document.close();
+  win.addEventListener("afterprint",function(){setTimeout(function(){try{win.close();}catch(e){}},300);});
+  setTimeout(function(){ win.print(); },600);
+}
+async function gerarPDFAberto(){
   var win = window.open("","_blank");
   var pecas = await supa("pecas?cliente_id=eq."+CLI_ATIVA_ID+"&order=data_entrada.desc");
   var html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>@page{size:80mm auto;margin:0}*{box-sizing:border-box}body{font-family:Arial,sans-serif;width:76mm;margin:0 auto;padding:3mm 2mm;color:#000}.topo{text-align:center;border-bottom:1px dashed #000;padding-bottom:8px;margin-bottom:10px}.topo h1{font-size:15px;letter-spacing:1px;margin:0}.topo p{font-size:10px;margin:3px 0 0}.cli{font-size:16px;font-weight:bold;margin-bottom:2px}.sub{font-size:10px;margin-bottom:12px}.pcard{border-bottom:1px dashed #000;padding:8px 0}.pnome{font-size:13px;font-weight:bold;margin-bottom:2px}.pserv{font-size:12px;margin-bottom:4px}.badge{font-size:11px;font-weight:bold;margin-top:2px;display:block}.rodape{text-align:center;font-size:9px;margin-top:12px}@media print{.barra{display:none}}.barra{position:sticky;top:0;background:#fff;padding:10px 0;display:flex;gap:10px;justify-content:flex-end;border-bottom:1px solid #ddd;margin-bottom:14px}.barra button{font-size:13px;padding:8px 14px;border-radius:6px;border:1px solid #ccc;background:#f5f5f5;cursor:pointer}</style></head><body>"+"<div class='barra'><button onclick='window.close()'>✕ Fechar</button><button onclick='window.print()'>🖨️ Imprimir</button></div>"+
