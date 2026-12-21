@@ -290,6 +290,7 @@ function relmBoxHTML(){
     "<div style='margin:-4px 0 8px'><a href='#' id='relm-per-lk' onclick='event.preventDefault();relmModoPer()' style='font-size:12px;color:#0A0A0A'>📆 Escolher período (de / até) ›</a></div>"+
     "<div id='relm-per' style='display:none;gap:8px;margin-bottom:10px'><label style='flex:1;font-size:11px;color:#6B6B6B'>De<input type='date' id='relm-de' value='2026-08-01' onchange='window.RELM_ABERTO=true;relmRender()' style='width:100%;padding:8px;border:1px solid #E8E8E8;border-radius:6px;font-size:13px;color:#0A0A0A;background:#fff'></label><label style='flex:1;font-size:11px;color:#6B6B6B'>Até<input type='date' id='relm-ate' value='"+new Date().toISOString().slice(0,10)+"' onchange='window.RELM_ABERTO=true;relmRender()' style='width:100%;padding:8px;border:1px solid #E8E8E8;border-radius:6px;font-size:13px;color:#0A0A0A;background:#fff'></label></div>"+
     "<div id='relm-res'></div>"+
+    "<button onclick='relmImprimirAberto()' style='width:100%;margin-top:12px;padding:11px;border:1px solid #8B0000;border-radius:6px;background:#fff;color:#8B0000;font-size:13px;font-weight:700;cursor:pointer'>🧾 Imprimir só o que falta pagar</button>"+
     "<div style='display:flex;gap:8px;margin-top:12px'><button onclick='relmImprimir()' style='flex:1;padding:11px;border:1px solid #E8E8E8;border-radius:6px;background:#fff;color:#0A0A0A;font-size:13px;font-weight:600;cursor:pointer'>🖨️ Imprimir</button><button onclick='relmWpp()' style='flex:1;padding:11px;border:1px solid #E8E8E8;border-radius:6px;background:#fff;color:#0A0A0A;font-size:13px;font-weight:600;cursor:pointer'>📲 WhatsApp</button></div>"+
     "</div>";
 }
@@ -318,6 +319,23 @@ function relmWpp(){
   var nmW=d.nm; l.push("","📌 Saldo anterior: "+(d.anterior<0?"crédito "+fval(-d.anterior):fval(d.anterior)),"👗 Peças "+(d.per?nmW:"de "+nmW)+": "+fval(d.tot)); if(d.pg.length) l.push("✅ Pago "+(d.per?"no período":"em "+nmW)+": "+fval(d.totPg)); l.push("💰 Total a pagar: "+fval(Math.max(d.totalPagar,0)),"","— Métrica Ateliê");
   var tel=String(RELM.tel||"").replace(/\D/g,""); if(tel && tel.length<=11) tel="55"+tel;
   window.open("https://wa.me/"+tel+"?text="+encodeURIComponent(l.join("\n")),"_blank");
+}
+// imprime só as peças que ainda faltam pagar, desde a data "De" (ou do mês escolhido)
+function relmImprimirAberto(){
+  var d = relmDados(), F = window.FALTA_P || {};
+  var de = d.ini, ate = (d.per ? d.fim : new Date().toISOString().slice(0,10));
+  var pp = (TODAS_PECAS||[]).filter(function(p){ return p.data_entrada && p.data_entrada>=de && p.data_entrada<=ate && (F[p.id]||0) > 0.009; })
+    .sort(function(a,b){ return String(a.data_entrada).localeCompare(String(b.data_entrada)); });
+  var tot = pp.reduce(function(s,p){ return s+(F[p.id]||0); },0);
+  var linhas = pp.map(function(p){ var f=F[p.id]||0, v=valCli(p);
+    return "<tr><td>"+relmD(p.data_entrada).slice(0,5)+"</td><td><b>"+p.peca+"</b>"+(p.servico?"<div class='s'>"+p.servico+"</div>":"")+"<div class='s'>"+slbl(p.status)+"</div></td><td class='v'>"+fval(f)+(f < v-0.009 ? "<div class='s'>de "+fval(v)+"</div>" : "")+"</td></tr>"; }).join("") || "<tr><td colspan='3'>Nenhuma peça em aberto neste período. 🌸</td></tr>";
+  var html="<!DOCTYPE html><html lang='pt-BR'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='format-detection' content='telephone=no'><title>Peças em aberto</title><style>body{font-family:Arial,sans-serif;margin:20px;color:#000}h1{font-size:18px;margin:0 0 2px}p{font-size:12px;color:#555;margin:0 0 14px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-bottom:1px solid #ccc;text-align:left;vertical-align:top}th{font-size:11px;text-transform:uppercase;color:#555}.s{font-size:12px;color:#555;margin-top:2px}.v{text-align:right;white-space:nowrap}.tt td{border:none;padding:4px 6px}.barra{display:flex;gap:8px;margin-bottom:14px}.barra button{flex:1;font-size:14px;font-weight:600;padding:10px;border-radius:6px;border:1px solid #ccc;background:#f5f5f5}.barra .bimp{background:#8B0000;color:#fff;border-color:#8B0000}@media print{.barra{display:none}}</style></head><body>"+
+    "<div class='barra'><button onclick='window.close()'>✕ Fechar</button><button class='bimp' onclick='window.print()'>🖨️ Imprimir</button></div>"+
+    "<h1>Métrica Ateliê · Peças em aberto</h1><p><b>"+RELM.nome+"</b> · de "+relmD(de)+" a "+relmD(ate)+" · "+pp.length+" peça"+(pp.length!==1?"s":"")+"</p>"+
+    "<table><tr><th>Entrada</th><th>Peça / serviço</th><th class='v'>Falta pagar</th></tr>"+linhas+"</table>"+
+    "<table class='tt' style='margin-top:10px'><tr><td><b>Total em aberto</b></td><td class='v'><b>"+fval(tot)+"</b></td></tr></table>"+
+    "<p style='margin-top:14px;color:#000'>💳 <b>Pix (celular):</b> <span>"+CHAVE_PIX_ATELIE+"</span></p></body></html>";
+  var w=window.open("","_blank"); if(!w){ alert("Libere pop-ups para imprimir."); return; } w.document.write(html); w.document.close(); w.addEventListener("afterprint",function(){setTimeout(function(){try{w.close();}catch(e){}},300);});
 }
 function relmImprimir(){
   var d=relmDados();
