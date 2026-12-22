@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 22/12 07:50</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 22/12 07:55</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -2066,21 +2066,21 @@ async function comContaCompleta(cost){
   var pags = []; try { pags = await supa("pagamentos_costureiras?order=data") || []; } catch(e){ pags = []; }
   function nomeCost(c){ return String(c||"").trim().toLowerCase().replace(/(^|[\s(])\S/g, function(x){ return x.toUpperCase(); }); }
   var alvo = nomeCost(cost), meses = {};
-  function add(m, val, ret){ if(!m) return; var k=m.slice(0,7); if(!meses[k]) meses[k]={n:0,val:0,ret:0}; meses[k].n++; meses[k].val+=val; if(ret) meses[k].ret+=val; }
+  function add(m, val, ret){ if(!m) return; var k=m.slice(0,7); if(!meses[k]) meses[k]={n:0,val:0,ret:0,sv:0}; meses[k].n++; meses[k].val+=val; if(ret) meses[k].ret+=val; if(!(val>0)) meses[k].sv++; }
   var semData = 0;
   pecas.forEach(function(p){
     var feito = p.status==="pronto" || p.status==="entregue";
     var dia = p.data_pronto || (feito ? (p.data_entrega||p.data_entrada) : null);
     if(p.retrabalho_data && dia && dia >= p.retrabalho_data){ var d1 = [p.data_entrega, p.data_entrada].filter(function(x){ return x && x < p.retrabalho_data; })[0]; dia = d1 || dia; }
     var vc = Number(p.valor_costureira)||0, v2 = Number(p.valor_costureira2)||0, rv = Number(p.retrabalho_valor_costureira)||0;
-    if(nomeCost(p.costureira)===alvo && vc>0){ if(dia) add(dia, vc); else semData++; }
-    if(nomeCost(p.costureira2)===alvo && v2>0){ if(dia) add(dia, v2); else semData++; }
+    if(nomeCost(p.costureira)===alvo){ if(dia) add(dia, vc); else add("9999-99", vc); }
+    if(nomeCost(p.costureira2)===alvo && v2>0){ if(dia) add(dia, v2); else add("9999-99", v2); }
     if(nomeCost(p.retrabalho_costureira)===alvo && rv>0 && p.retrabalho_data) add(p.retrabalho_data, rv, true);
   });
   var pg = pags.filter(function(x){ return nomeCost(x.costureira)===alvo; });
   var ks = Object.keys(meses).sort(), tV=0, tC=0, tN=0;
   var linhas = ks.map(function(k){ var m=meses[k], c=+(m.val*0.45).toFixed(2); tV+=m.val; tC+=c; tN+=m.n;
-    return "<tr><td>"+relmNomeMes(k)+"</td><td class='c'>"+m.n+"</td><td class='v'>"+fval(m.val)+"</td><td class='v'><b>"+fval(c)+"</b></td></tr>"; }).join("");
+    return "<tr><td>"+(k==="9999-99"?"Em andamento (ainda não prontas)":relmNomeMes(k))+"</td><td class='c'>"+m.n+(m.sv?"<div style='font-size:10px;color:#8B0000'>"+m.sv+" sem valor</div>":"")+"</td><td class='v'>"+fval(m.val)+"</td><td class='v'><b>"+fval(c)+"</b></td></tr>"; }).join("");
   tC = +tC.toFixed(2);
   var tP = pg.reduce(function(a,b){ return a+(Number(b.valor)||0); },0);
   var fd = function(d){ return d ? d.split("-").reverse().join("/") : ""; };
@@ -2091,7 +2091,6 @@ async function comContaCompleta(cost){
     "<h1>Métrica Ateliê · Conta da costureira</h1><p><b>"+alvo+"</b> · "+(ks.length?relmNomeMes(ks[0])+" a "+relmNomeMes(ks[ks.length-1]):"")+" · emitido em "+fd(hojeISO())+"</p>"+
     "<h2>Produção por mês</h2><table><tr><th>Mês</th><th class='c'>Peças</th><th class='v'>Valor</th><th class='v'>Dela (45%)</th></tr>"+(linhas||"<tr><td colspan='4'>Nenhuma peça com valor.</td></tr>")+
     "<tr class='tot'><td>Total</td><td class='c'>"+tN+"</td><td class='v'>"+fval(tV)+"</td><td class='v'>"+fval(tC)+"</td></tr></table>"+
-    (semData?"<p style='margin-top:6px'>* "+semData+" peça(s) ainda em andamento não entram na conta.</p>":"")+
     "<h2>Pagamentos</h2><table>"+pgL+(pg.length?"<tr class='tot'><td colspan='2'>Total pago</td><td class='v'>"+fval(tP)+"</td></tr>":"")+"</table>"+
     "<div class='saldo'><span>"+(saldo>0.009?"Falta pagar":(saldo<-0.009?"Pago a mais":"Tudo pago"))+"</span><span>"+fval(Math.abs(saldo))+"</span></div></body></html>";
   w.document.open(); w.document.write(html); w.document.close();
