@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 21/12 18:30</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 22/12 07:50</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -2052,10 +2052,50 @@ async function renderComissoes(pecas){
     "<div style='margin-top:12px;font-size:12px;font-weight:700;color:#6B6B6B;text-transform:uppercase'>Registrar pagamento</div>"+
     "<div style='display:flex;gap:6px;margin-top:6px'><input type='number' id='com-pg-val' step='0.01' placeholder='R$' value='"+(falta>0?falta.toFixed(2):"")+"' style='flex:1;min-width:0;padding:10px;border:1px solid #E8E8E8;border-radius:6px;font-size:14px;color:#0A0A0A;background:#fff'><input type='date' id='com-pg-data' value='"+hojeISO()+"' style='flex:1;min-width:0;padding:10px;border:1px solid #E8E8E8;border-radius:6px;font-size:13px;color:#0A0A0A;background:#fff'><button class='bm vd' style='padding:0 14px' data-c='"+atual.replace(/'/g,"&#39;")+"' onclick='comRegistrarPag(this.dataset.c)'>✓</button></div>")+
     "<div style='display:flex;gap:8px;margin-top:12px'><button class='bm' style='flex:1' data-c='"+atual.replace(/'/g,"&#39;")+"' onclick='comImprimir(this.dataset.c)'>🖨️ Imprimir</button><button class='bm' style='flex:1' data-c='"+atual.replace(/'/g,"&#39;")+"' onclick='comWpp(this.dataset.c)'>📲 WhatsApp</button></div>"+
+    "<button class='bm' style='width:100%;margin-top:8px' data-c='"+atual.replace(/'/g,"&#39;")+"' onclick='comContaCompleta(this.dataset.c)'>📒 Conta completa (todos os meses)</button>"+
     "<button class='bm' style='width:100%;margin-top:8px' onclick='comSelecionar(\"\")'>‹ Ver todas</button>"+
     (d.itens.some(function(it){ return it.semData; })?"<div style='font-size:11px;color:#6B6B6B;margin-top:6px'>* peça pronta antes de existir a data de pronto (usa entrega ou entrada)</div>":"")+
     "</div>";
   box.innerHTML = html;
+}
+// 📒 Conta completa da costureira: todos os meses desde a 1ª peça + pagamentos + saldo (para imprimir)
+async function comContaCompleta(cost){
+  var w = window.open("","_blank"); if(!w){ alert("Libere pop-ups para imprimir."); return; }
+  w.document.write("<p style='font-family:Arial;padding:20px'>Carregando…</p>");
+  var pecas = await supa("pecas?select=*") || [];
+  var pags = []; try { pags = await supa("pagamentos_costureiras?order=data") || []; } catch(e){ pags = []; }
+  function nomeCost(c){ return String(c||"").trim().toLowerCase().replace(/(^|[\s(])\S/g, function(x){ return x.toUpperCase(); }); }
+  var alvo = nomeCost(cost), meses = {};
+  function add(m, val, ret){ if(!m) return; var k=m.slice(0,7); if(!meses[k]) meses[k]={n:0,val:0,ret:0}; meses[k].n++; meses[k].val+=val; if(ret) meses[k].ret+=val; }
+  var semData = 0;
+  pecas.forEach(function(p){
+    var feito = p.status==="pronto" || p.status==="entregue";
+    var dia = p.data_pronto || (feito ? (p.data_entrega||p.data_entrada) : null);
+    if(p.retrabalho_data && dia && dia >= p.retrabalho_data){ var d1 = [p.data_entrega, p.data_entrada].filter(function(x){ return x && x < p.retrabalho_data; })[0]; dia = d1 || dia; }
+    var vc = Number(p.valor_costureira)||0, v2 = Number(p.valor_costureira2)||0, rv = Number(p.retrabalho_valor_costureira)||0;
+    if(nomeCost(p.costureira)===alvo && vc>0){ if(dia) add(dia, vc); else semData++; }
+    if(nomeCost(p.costureira2)===alvo && v2>0){ if(dia) add(dia, v2); else semData++; }
+    if(nomeCost(p.retrabalho_costureira)===alvo && rv>0 && p.retrabalho_data) add(p.retrabalho_data, rv, true);
+  });
+  var pg = pags.filter(function(x){ return nomeCost(x.costureira)===alvo; });
+  var ks = Object.keys(meses).sort(), tV=0, tC=0, tN=0;
+  var linhas = ks.map(function(k){ var m=meses[k], c=+(m.val*0.45).toFixed(2); tV+=m.val; tC+=c; tN+=m.n;
+    return "<tr><td>"+relmNomeMes(k)+"</td><td class='c'>"+m.n+"</td><td class='v'>"+fval(m.val)+"</td><td class='v'><b>"+fval(c)+"</b></td></tr>"; }).join("");
+  tC = +tC.toFixed(2);
+  var tP = pg.reduce(function(a,b){ return a+(Number(b.valor)||0); },0);
+  var fd = function(d){ return d ? d.split("-").reverse().join("/") : ""; };
+  var pgL = pg.length ? pg.map(function(x){ return "<tr><td>"+fd(x.data)+"</td><td>"+(x.mes_ref?"ref. "+relmNomeMes(x.mes_ref):"")+(x.observacao?" · "+x.observacao:"")+"</td><td class='v'>"+fval(x.valor)+"</td></tr>"; }).join("") : "<tr><td colspan='3'>Nenhum pagamento lançado no app.</td></tr>";
+  var saldo = +(tC - tP).toFixed(2);
+  var html = "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Conta "+alvo+"</title><style>body{font-family:Arial,sans-serif;margin:20px;color:#000}h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:18px 0 6px;text-transform:uppercase}p{font-size:12px;color:#555;margin:0 0 12px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-bottom:1px solid #ccc;text-align:left}th{font-size:11px;text-transform:uppercase;color:#555}.v{text-align:right;white-space:nowrap}.c{text-align:center}.tot td{font-weight:700;border-top:2px solid #000}.saldo{display:flex;justify-content:space-between;font-size:17px;font-weight:800;border:2px solid #000;border-radius:6px;padding:10px 12px;margin-top:16px}.barra{display:flex;gap:8px;margin-bottom:14px}.barra button{flex:1;font-size:14px;font-weight:600;padding:10px;border-radius:6px;border:1px solid #ccc;background:#f5f5f5}.barra .bimp{background:#0A0A0A;color:#fff}@media print{.barra{display:none}}</style></head><body>"+
+    "<div class='barra'><button onclick='window.close()'>✕ Fechar</button><button class='bimp' onclick='window.print()'>🖨️ Imprimir</button></div>"+
+    "<h1>Métrica Ateliê · Conta da costureira</h1><p><b>"+alvo+"</b> · "+(ks.length?relmNomeMes(ks[0])+" a "+relmNomeMes(ks[ks.length-1]):"")+" · emitido em "+fd(hojeISO())+"</p>"+
+    "<h2>Produção por mês</h2><table><tr><th>Mês</th><th class='c'>Peças</th><th class='v'>Valor</th><th class='v'>Dela (45%)</th></tr>"+(linhas||"<tr><td colspan='4'>Nenhuma peça com valor.</td></tr>")+
+    "<tr class='tot'><td>Total</td><td class='c'>"+tN+"</td><td class='v'>"+fval(tV)+"</td><td class='v'>"+fval(tC)+"</td></tr></table>"+
+    (semData?"<p style='margin-top:6px'>* "+semData+" peça(s) ainda em andamento não entram na conta.</p>":"")+
+    "<h2>Pagamentos</h2><table>"+pgL+(pg.length?"<tr class='tot'><td colspan='2'>Total pago</td><td class='v'>"+fval(tP)+"</td></tr>":"")+"</table>"+
+    "<div class='saldo'><span>"+(saldo>0.009?"Falta pagar":(saldo<-0.009?"Pago a mais":"Tudo pago"))+"</span><span>"+fval(Math.abs(saldo))+"</span></div></body></html>";
+  w.document.open(); w.document.write(html); w.document.close();
+  w.addEventListener("afterprint",function(){setTimeout(function(){try{w.close();}catch(e){}},300);});
 }
 var _comNumsT=null;
 function comNumsDigitando(){ clearTimeout(_comNumsT); _comNumsT=setTimeout(function(){ comSalvarNums(); renderComissoes(); }, 600); }
