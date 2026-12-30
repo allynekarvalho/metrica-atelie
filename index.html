@@ -137,7 +137,7 @@ input:focus,select:focus{border-color:#0A0A0A}
 <header>
   <div class="hl">
     <img src="https://allynekarvalho.github.io/metrica-atelie/logo.png" alt="Métrica">
-    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 30/12 08:05</span></p></div>
+    <div class="ht"><h1>Métrica</h1><p>Allyne Carvalho · Ateliê <span style="opacity:.45;font-size:9px;letter-spacing:0">v 30/12 13:10</span></p></div>
     <button id="bt-olho" onclick="toggleValores()" title="Mostrar/ocultar valores" style="margin-left:auto;background:none;border:1px solid #2E2E2E;border-radius:20px;color:#fff;font-size:18px;padding:6px 12px;cursor:pointer">👁️</button>
   </div>
   <div class="tabs">
@@ -631,6 +631,28 @@ function relmImprimir(){
 function slbl(s){ return {urgente:"Urgente",aguardando:"Aguardando","em-andamento":"Em andamento",pronto:"Pronto",entregue:"Entregue"}[s]||s; } function prazoVencido(p){ if(!p||!p.prazo) return false; if(p.status==="pronto"||p.status==="entregue") return false; var lim=new Date(); lim.setDate(lim.getDate()+1); var limStr=lim.toISOString().split("T")[0]; return p.prazo<=limStr; } function isUrgente(p){ if(p&&p.ignorar_urgente) return false; return prazoVencido(p); }
 function fdata(d){ if(!d)return""; return new Date(d+"T12:00:00").toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}); }
 function fmtBR(n){ return Number(n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+// Conta zerada (interno): peças e pagamentos fechados no "zerar" saem da conta; a cliente não vê ajuste nenhum
+function zCorte(c, pecas, pags){ c=c||{}; pecas=pecas||[]; pags=pags||[]; var z=c.zerado;
+  if(!z || !z.pecas) return {pecas:pecas, pags:pags, ant:c.saldo_anterior||0, desc:c.desconto||0, z:null};
+  var sp={}, sg={}; z.pecas.forEach(function(i){ sp[String(i)]=1; }); (z.pags||[]).forEach(function(i){ sg[String(i)]=1; });
+  return {pecas:pecas.filter(function(p){ return !sp[String(p.id)]; }), pags:pags.filter(function(p){ return !sg[String(p.id)]; }), ant:0, desc:Math.max(0,(c.desconto||0)-(z.desc||0)), z:z};
+}
+async function zerarConta(){
+  if(!confirm("Zerar a conta desta cliente a partir de hoje?\n\nO que já foi pago sai da conta e ela recomeça do zero. A cliente não vê nenhum ajuste.")) return;
+  try{
+    var r = await Promise.all([ supa("clientes?id=eq."+CLI_ATIVA_ID), supa("pecas?cliente_id=eq."+CLI_ATIVA_ID), supa("pagamentos?cliente_id=eq."+CLI_ATIVA_ID) ]);
+    var c=(r[0]&&r[0][0])||{}, Z=zCorte(c, r[1], r[2]), z0=c.zerado||{pecas:[],pags:[],desc:0};
+    var novasP = Z.pecas.filter(function(p){ return !p.pago_por && (p.valor||0)>0; }).map(function(p){ return p.id; });
+    var novosG = Z.pags.map(function(p){ return p.id; });
+    var z = {em:hojeISO(), pecas:(z0.pecas||[]).concat(novasP), pags:(z0.pags||[]).concat(novosG), desc:(c.desconto||0), ant:(z0.ant||0)+(Z.ant||0)};
+    await supa("clientes?id=eq."+CLI_ATIVA_ID, {method:"PATCH", body:{zerado:z}});
+    renderFinanceiro();
+  }catch(e){ alert("Erro ao zerar: "+e.message); }
+}
+async function desfazerZerado(){
+  if(!confirm("Desfazer o zerar conta? A conta volta a contar tudo desde o início.")) return;
+  try{ await supa("clientes?id=eq."+CLI_ATIVA_ID, {method:"PATCH", body:{zerado:null}}); renderFinanceiro(); }catch(e){ alert("Erro: "+e.message); }
+}
 function alocarItens(pecas, saldoAnt, totPg, desconto){
   saldoAnt = saldoAnt||0; desconto = desconto||0; totPg = totPg||0;
   var ord = pecas.filter(function(p){ return (p.valor||0) > 0; }).slice().sort(function(a,b){ return (String(a.data_entrada||"")+String(a.criado_em||"")).localeCompare(String(b.data_entrada||"")+String(b.criado_em||"")); });
@@ -1223,13 +1245,14 @@ async function renderLista(op){
 }
 var AREC = {};
 async function renderAReceber(cont, busca){
-  var r = await Promise.all([ supa("clientes?select=id,nome,telefone,saldo_anterior,desconto"), supa("pecas?select=cliente_id,valor,status,pago_por,data_entrega,data_entrada"), supa("pagamentos?select=cliente_id,valor,data") ]);
+  var r = await Promise.all([ supa("clientes?select=id,nome,telefone,saldo_anterior,desconto,zerado"), supa("pecas?select=id,cliente_id,valor,status,pago_por,data_entrega,data_entrada"), supa("pagamentos?select=id,cliente_id,valor,data") ]);
   var hoje = new Date();
   var lista = (r[0]||[]).map(function(c){
     var pp = (r[1]||[]).filter(function(p){ return p.cliente_id===c.id && !p.pago_por; });
     var pg = (r[2]||[]).filter(function(p){ return p.cliente_id===c.id; });
+    var _Z = zCorte(c, pp, pg); pp = _Z.pecas; pg = _Z.pags;
     var totPg = pg.reduce(function(s,p){ return s+(p.valor||0); },0);
-    var base = (c.saldo_anterior||0) - totPg - (c.desconto||0);
+    var base = _Z.ant - totPg - _Z.desc;
     var entregues = pp.filter(function(p){ return p.status==="entregue"; });
     var vEnt = entregues.reduce(function(s,p){ return s+(p.valor||0); },0);
     var vAtelie = pp.filter(function(p){ return p.status!=="entregue"; }).reduce(function(s,p){ return s+(p.valor||0); },0);
@@ -1296,8 +1319,8 @@ async function pagarPeca(pecaId){
   try{
     var r = await supa("pecas?id=eq."+pecaId); var pc = r && r[0]; if(!pc) return;
     var cli = await supa("clientes?id=eq."+pc.cliente_id); var pecasCli = await supa("pecas?cliente_id=eq."+pc.cliente_id); var pgs = await supa("pagamentos?cliente_id=eq."+pc.cliente_id);
-    var c0 = (cli&&cli[0])||{};
-    var al = alocarItens((pecasCli||[]).filter(function(x){ return !x.pago_por; }), c0.saldo_anterior||0, (pgs||[]).reduce(function(s,x){ return s+(x.valor||0); },0), c0.desconto||0);
+    var c0 = (cli&&cli[0])||{}; var _Z=zCorte(c0, pecasCli, pgs); pecasCli=_Z.pecas; pgs=_Z.pags;
+    var al = alocarItens((pecasCli||[]).filter(function(x){ return !x.pago_por; }), _Z.ant, (pgs||[]).reduce(function(s,x){ return s+(x.valor||0); },0), _Z.desc);
     var it = al.itens.filter(function(i){ return i.p.id===pecaId; })[0];
     var falta = it ? it.falta : (pc.valor||0);
     var rp = await pedirPagamento("Pagamento de "+pc.peca+(pc.observacao?" ("+pc.observacao+")":""), Number(falta).toFixed(2).replace(".",","));
@@ -1425,7 +1448,7 @@ async function renderPerfil(){
   document.getElementById("fp-pr").innerHTML = "<div class='loading'>Carregando...</div>";
   document.getElementById("fp-e").innerHTML = "<div class='loading'>Carregando...</div>";
   try {
-    var rr = await Promise.all([ supa("pecas?cliente_id=eq."+CLI_ATIVA_ID+"&order=data_entrada.desc,criado_em.desc"), supa("clientes?id=eq."+CLI_ATIVA_ID+"&select=*"), supa("pagamentos?cliente_id=eq."+CLI_ATIVA_ID+"&select=valor").catch(function(){ return []; }) ]);
+    var rr = await Promise.all([ supa("pecas?cliente_id=eq."+CLI_ATIVA_ID+"&order=data_entrada.desc,criado_em.desc"), supa("clientes?id=eq."+CLI_ATIVA_ID+"&select=*"), supa("pagamentos?cliente_id=eq."+CLI_ATIVA_ID+"&select=id,valor").catch(function(){ return []; }) ]);
     var pecas = rr[0]; window.CLI_ATIVA_LOJA = !!(rr[1] && rr[1][0] && rr[1][0].loja);
     var ativas = pecas.filter(function(p){ return p.status!=="entregue"; });
     var emAndamento = ativas.filter(function(p){ return p.status!=="pronto"; });
@@ -1450,7 +1473,8 @@ async function renderPerfil(){
     } else {
       // quem já está pago (pela ordem dos pagamentos) vai para "Já pagas", fechado
       var c0 = (rr[1]&&rr[1][0])||{}, totPgC = (rr[2]||[]).reduce(function(s,x){ return s+(Number(x.valor)||0); },0);
-      var ALE = alocarItens(pecas.filter(function(p){ return !p.pago_por; }), c0.saldo_anterior||0, totPgC, c0.desconto||0), FALTA_E = {};
+      var _ZE = zCorte(c0, pecas, rr[2]||[]); totPgC = _ZE.pags.reduce(function(s,x){ return s+(Number(x.valor)||0); },0);
+      var ALE = alocarItens(_ZE.pecas.filter(function(p){ return !p.pago_por; }), _ZE.ant, totPgC, _ZE.desc), FALTA_E = {};
       ALE.itens.forEach(function(i){ FALTA_E[i.p.id] = i.falta; });
       var semValorE = function(p){ return !(p.valor>0) && !p.sem_custo && !emRetrabalho(p); };
       var abertasE = entregues.filter(function(p){ return (FALTA_E[p.id]||0) > 0.009 || semValorE(p); });
@@ -1592,8 +1616,9 @@ async function renderFinanceiro(){
       supa("pagamentos?cliente_id=eq."+CLI_ATIVA_ID+"&order=criado_em.desc")
     ]);
     var cli = res1[0], pecas = res1[1], pags = res1[2];
-        var saldoAnt = (cli[0]&&cli[0].saldo_anterior)||0;
-    var desconto = (cli[0]&&cli[0].desconto)||0;
+    var _ZF = zCorte(cli[0], pecas, pags); pecas = _ZF.pecas; pags = _ZF.pags;
+    var saldoAnt = _ZF.ant;
+    var desconto = _ZF.desc;
     var pecasSum = pecas.reduce(function(s,p){ return s+(p.pago_por?0:(p.valor||0)); },0); var lojaSum = pecas.reduce(function(s,p){ return s+(p.pago_por?(p.valor||0):0); },0); var lojaCount = pecas.filter(function(p){ return !!p.pago_por; }).length;
     var totP = pecasSum + saldoAnt;
     var totPg = pags.reduce(function(s,p){ return s+p.valor; },0);
@@ -1620,7 +1645,7 @@ async function renderFinanceiro(){
       (desconto>0?linha("Desconto", "− "+fval(desconto), {vc:"#2E5E2E"}):"")+
       "</div></details>"+
       "</div>"+
-      "<div style='text-align:right;margin:-6px 0 12px;display:flex;justify-content:flex-end;gap:14px'><button onclick='editarDesconto("+subtotalD+")' style='font-size:11px;color:#6B6B6B;border:none;background:none;cursor:pointer;text-decoration:underline;font-family:DM Sans,sans-serif'>"+(desconto>0?"Editar desconto":"+ Adicionar desconto")+"</button></div>";
+      "<div style='text-align:right;margin:-6px 0 12px;display:flex;justify-content:flex-end;gap:14px'><button onclick='editarDesconto("+subtotalD+")' style='font-size:11px;color:#6B6B6B;border:none;background:none;cursor:pointer;text-decoration:underline;font-family:DM Sans,sans-serif'>"+(desconto>0?"Editar desconto":"+ Adicionar desconto")+"</button>"+(saldo<=0.009 && pags.length ? "<button onclick='zerarConta()' style='font-size:11px;color:#2E5E2E;border:none;background:none;cursor:pointer;text-decoration:underline;font-family:DM Sans,sans-serif'>✓ Zerar conta aqui</button>" : "")+"</div>"+(_ZF.z ? "<div style='text-align:right;margin:-8px 0 12px;font-size:11px;color:#9A9A9A'>🔒 Conta zerada em "+fdata(_ZF.z.em)+" (só você vê) · <button onclick='desfazerZerado()' style='font-size:11px;color:#9A9A9A;border:none;background:none;cursor:pointer;text-decoration:underline;padding:0;font-family:DM Sans,sans-serif'>desfazer</button></div>" : "");
     var pgMeses = {}; pags.forEach(function(p){ var m=(p.data||"").slice(0,7)||"sem-data"; (pgMeses[m]=pgMeses[m]||[]).push(p); });
     var pgOrd = Object.keys(pgMeses).sort().reverse();
     var pgHTML = pags.length
@@ -1880,10 +1905,15 @@ async function renderRes(){
   try {
     var res2 = await Promise.all([
       supa("pecas?select=*"),
-      supa("pagamentos?select=valor,data"),
-      supa("clientes?select=saldo_anterior,desconto")
+      supa("pagamentos?select=id,cliente_id,valor,data"),
+      supa("clientes?select=id,saldo_anterior,desconto,zerado")
     ]);
     var pecas = res2[0], pags = res2[1], clientes = res2[2];
+    var _zOcP = 0, _zOcG = 0, _zOcA = 0; // valores fechados no "zerar conta" (saem do saldo a receber)
+    (clientes||[]).forEach(function(c){ if(!c.zerado||!c.zerado.pecas) return; var Z=zCorte(c, pecas.filter(function(p){ return p.cliente_id===c.id; }), pags.filter(function(p){ return p.cliente_id===c.id; }));
+      var ids={}; Z.pecas.forEach(function(p){ ids[p.id]=1; }); pecas.forEach(function(p){ if(p.cliente_id===c.id && !ids[p.id] && !p.pago_por) _zOcP += (p.valor||0); });
+      var gi={}; Z.pags.forEach(function(p){ gi[p.id]=1; }); pags.forEach(function(p){ if(p.cliente_id===c.id && !gi[p.id]) _zOcG += (p.valor||0); });
+      _zOcA += (c.saldo_anterior||0) - (c.desconto||0) + Z.desc; });
     var at = pecas.filter(function(p){ return p.status!=="entregue"; });
     var urg = at.filter(isUrgente).length;
     var and = at.filter(function(p){ return p.status==="em-andamento"; }).length;
@@ -1896,7 +1926,7 @@ var tgCliente = pecas.reduce(function(s,p){ return s+(p.pago_por?0:(p.valor||0))
     var tp = tpCli+tpLoja;
     var somaSaldoAnt = clientes.reduce(function(s,c){ return s+(c.saldo_anterior||0); },0);
     var somaDesconto = clientes.reduce(function(s,c){ return s+(c.desconto||0); },0);
-    var sd = (tgCliente+somaSaldoAnt-tpCli-somaDesconto)+(tgLoja-tpLoja);
+    var sd = (tgCliente+somaSaldoAnt-tpCli-somaDesconto)+(tgLoja-tpLoja) - (_zOcP + _zOcA - _zOcG);
     var mesAtual = (function(){ var dt = new Date(); return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"); })();
     var svcMes = pecas.reduce(function(s,p){ return s+((p.servico!=="MOTOBOY" && p.data_entrada && p.data_entrada.slice(0,7)===mesAtual)?(p.valor||0):0); },0);
     var motoMes = pecas.reduce(function(s,p){ return s+((p.servico==="MOTOBOY" && p.data_entrada && p.data_entrada.slice(0,7)===mesAtual)?(p.valor||0):0); },0);
@@ -2617,8 +2647,9 @@ async function enviarSaldo(){
     var cli = await supa("clientes?id=eq."+CLI_ATIVA_ID);
     var pecas = await supa("pecas?cliente_id=eq."+CLI_ATIVA_ID);
     var pags = await supa("pagamentos?cliente_id=eq."+CLI_ATIVA_ID);
-    var saldoAnt = (cli[0]&&cli[0].saldo_anterior)||0;
-    var desconto = (cli[0]&&cli[0].desconto)||0;
+    var _ZW = zCorte(cli[0], pecas, pags); pecas = _ZW.pecas; pags = _ZW.pags;
+    var saldoAnt = _ZW.ant;
+    var desconto = _ZW.desc;
     var pecasSumWpp = pecas.reduce(function(s,p){ return s+(p.valor||0); },0);
     var totP = pecasSumWpp+saldoAnt;
     var totPg = pags.reduce(function(s,p){ return s+p.valor; },0);
