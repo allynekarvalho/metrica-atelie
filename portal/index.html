@@ -256,7 +256,7 @@ function renderLista(lista, vazioMsg, tipo) {
     var totDia = porData[d].reduce(function(s,p){ return s+valCli(p); },0);
     html += "<div class='eg'><div class='ehdr'>📅 Entrada em "+fdata(d)+"</div>";
     porData[d].forEach(function(p){ html += renderPeca(p, tipo); });
-    if(totDia>0) html += "<div style='display:flex;justify-content:space-between;padding:8px 2px 2px;font-size:12px;font-weight:600;color:#fff'><span>Total do dia</span><span>"+fval(totDia)+"</span></div>";
+    if(totDia>0 && tipo!=="entregues") html += "<div style='display:flex;justify-content:space-between;padding:8px 2px 2px;font-size:12px;font-weight:600;color:#fff'><span>Total do dia</span><span>"+fval(totDia)+"</span></div>";
     html += "</div>";
   });
   return html;
@@ -361,17 +361,14 @@ function renderEntregues(entregues, falta){
   var totAb = abertas.reduce(function(s,p){ return s+(falta[p.id]||0); },0);
   var h = "";
   if(abertas.length){
-    h += "<div class='total-box'><div class='tl'>⏳ Entregues · falta pagar</div><div class='tv' style='color:#8B0000'>"+fval(totAb)+"</div></div>";
-    h += renderLista(abertas, "", "entregues");
-  } else {
-    h += "<div class='total-box'><div class='tl'>Entregues</div><div class='tv' style='color:#2E5E2E'>Tudo pago ✓</div></div>";
+        h += renderLista(abertas, "", "entregues");
   }
   if(pagas.length){
     var g = {}; pagas.forEach(function(p){ var m=String(p.data_entrega||p.data_entrada||"").slice(0,7)||"sem-data"; (g[m]=g[m]||[]).push(p); });
     h += "<div class='secao-titulo' style='margin-top:18px'>✅ Já pagas</div>";
     h += Object.keys(g).sort().reverse().map(function(m){ var pp=g[m], tot=pp.reduce(function(s,p){ return s+valCli(p); },0);
       var mAt = new Date(); mAt = mAt.getFullYear()+"-"+String(mAt.getMonth()+1).padStart(2,"0");
-      return "<details"+(m===mAt?" open":"")+" style='border:1px solid #333;border-radius:10px;margin-bottom:8px'><summary style='display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:#fff'><span>✅ "+(m==="sem-data"?"Sem data":relmNomeMes(m))+" <span style='font-weight:400;color:#aaa'>("+pp.length+" peça"+(pp.length!==1?"s":"")+")</span></span><span style='white-space:nowrap'>"+fval(tot)+" ›</span></summary><div style='padding:0 8px 8px'>"+pp.map(function(p){ return renderPeca(p,"entregues"); }).join("")+"</div></details>"; }).join("");
+      return "<details"+(m===mAt?" open":"")+" style='border:1px solid #333;border-radius:10px;margin-bottom:8px'><summary style='display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:#fff'><span>✅ "+(m==="sem-data"?"Sem data":relmNomeMes(m))+" <span style='font-weight:400;color:#aaa'>("+pp.length+" peça"+(pp.length!==1?"s":"")+")</span></span><span style='white-space:nowrap'>›</span></summary><div style='padding:0 8px 8px'>"+pp.map(function(p){ return renderPeca(p,"entregues"); }).join("")+"</div></details>"; }).join("");
   }
   return h;
 }
